@@ -44,7 +44,7 @@ struct NotchContentView: View {
                 header
                 if isOpen {
                     content
-                        .transition(.opacity)
+                        .transition(.glassContent(reduceMotion: reduceMotion))
                 }
             }
             .frame(width: size.width, height: size.height, alignment: .top)
@@ -74,7 +74,7 @@ struct NotchContentView: View {
                     .foregroundStyle(Theme.secondary)
                     .padding(.leading, 16)
                     .id(vm.tab)
-                    .transition(.opacity)
+                    .transition(.glassContent(reduceMotion: reduceMotion))
             }
             Spacer(minLength: 0)
             Color.clear.frame(width: panel.geometry.notchSize.width, height: 1)
@@ -82,7 +82,7 @@ struct NotchContentView: View {
             if isOpen {
                 trailing
                     .padding(.trailing, 16)
-                    .transition(.opacity)
+                    .transition(.glassContent(reduceMotion: reduceMotion))
             }
         }
         .frame(height: panel.geometry.notchSize.height)
@@ -245,6 +245,9 @@ private struct Rail: View {
     let tabs: [NotchViewModel.Tab]
 
     @State private var hovered: NotchViewModel.Tab?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Подсветка выбранной вкладки одна на всю колонку и переезжает между значками.
+    @Namespace private var lens
 
     /// Long enough to swallow a pass-through, short enough that a deliberate
     /// hover still feels like it answered instantly.
@@ -259,10 +262,16 @@ private struct Rail: View {
                     Image(systemName: tab.symbol)
                         .font(.system(size: 12, weight: .medium))
                         .frame(width: 30, height: panel.geometry.railIconHeight)
-                        .background(
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(fill(for: tab))
-                        )
+                        .background {
+                            if vm.tab == tab {
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .fill(Theme.surfaceHover)
+                                    .matchedGeometryEffect(id: "selection", in: lens)
+                            } else if hovered == tab {
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .fill(Theme.surface)
+                            }
+                        }
                         .foregroundStyle(vm.tab == tab ? Color.white : (hovered == tab ? Theme.secondary : Theme.tertiary))
                         .overlay(alignment: .topTrailing) { badge(for: tab) }
                         .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
@@ -284,6 +293,8 @@ private struct Rail: View {
         .frame(width: 30)
         .frame(height: panel.geometry.standardContentHeight, alignment: .center)
         .animation(Theme.contentAnimation, value: hovered)
+        // С «Уменьшить движение» подсветка переставляется сразу.
+        .animation(reduceMotion ? nil : Theme.openAnimation, value: vm.tab)
         // Moving to another icon cancels the pending switch along with the
         // task, so only the icon actually rested on ever wins.
         .task(id: hovered) {
@@ -301,11 +312,6 @@ private struct Rail: View {
         if tab == .agents, let worst = vm.agents.worst, worst >= .thinking {
             Circle().fill(worst.color).frame(width: 6, height: 6).offset(x: -3, y: 3)
         }
-    }
-
-    private func fill(for tab: NotchViewModel.Tab) -> Color {
-        if vm.tab == tab { return Theme.surfaceHover }
-        return hovered == tab ? Theme.surface : .clear
     }
 }
 

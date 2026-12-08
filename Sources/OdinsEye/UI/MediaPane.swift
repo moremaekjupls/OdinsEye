@@ -4,6 +4,7 @@ struct MediaPane: View {
     @ObservedObject var media: MediaController
     @ObservedObject var lyrics: LyricsStore
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var scrubHover = false
     /// Set while dragging, so the bar follows the finger instead of the clock.
     @State private var scrubbing: Double?
@@ -17,15 +18,24 @@ struct MediaPane: View {
             HStack(spacing: 18) {
                 artwork(for: track)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(track.title)
-                        .font(.panelTitle)
-                        .foregroundStyle(Theme.primary)
-                        .lineLimit(1)
-                    Text(subtitle(for: track))
-                        .font(.system(size: 12))
-                        .foregroundStyle(Theme.secondary)
-                        .lineLimit(1)
-                        .padding(.top, 3)
+                    // Название и исполнитель меняются одним блоком: старые гаснут,
+                    // новые наводятся на резкость на том же месте.
+                    ZStack(alignment: .topLeading) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(track.title)
+                                .font(.panelTitle)
+                                .foregroundStyle(Theme.primary)
+                                .lineLimit(1)
+                            Text(subtitle(for: track))
+                                .font(.system(size: 12))
+                                .foregroundStyle(Theme.secondary)
+                                .lineLimit(1)
+                                .padding(.top, 3)
+                        }
+                        .id(track.key)
+                        .transition(.glassContent(reduceMotion: reduceMotion))
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
 
                     if lyrics.hasLyrics {
                         lyricLines
@@ -116,7 +126,7 @@ struct MediaPane: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .id(shown.current ?? "")
-                .transition(.opacity)
+                .transition(.glassContent(reduceMotion: reduceMotion))
             Text(line(shown.next, fallback: ""))
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.tertiary)

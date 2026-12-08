@@ -17,6 +17,12 @@ enum Theme {
     static let paneIn = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.22).delay(0.03)
     static let paneOut = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.1)
     static let artworkAnimation = Animation.easeOut(duration: 0.28)
+    // Содержимое стекла (references/liquid-glass.md в скилле apple-design):
+    // новое проявляется из размытия чуть позже самой поверхности, старое гаснет
+    // раньше неё, так два состояния не лежат друг на друге.
+    static let revealBlur: CGFloat = 6
+    static let revealIn = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.22).delay(0.07)
+    static let revealOut = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.1)
     /// Press feedback: on the way down, so the control answers before release.
     static let press = Animation.easeOut(duration: 0.1)
     /// Switches settle without bouncing, like NSSwitch.
@@ -42,6 +48,28 @@ enum Theme {
     static let surfaceHover = Color.white.opacity(0.14)
     static let surfacePressed = Color.white.opacity(0.2)
     static let hairline = Color.white.opacity(0.10)
+}
+
+// MARK: - Transitions
+
+private struct SoftFocus: ViewModifier {
+    let radius: CGFloat
+    let opacity: Double
+
+    func body(content: Content) -> some View {
+        content.blur(radius: radius).opacity(opacity)
+    }
+}
+
+extension AnyTransition {
+    /// Выход из размытия и быстрый уход. С «Уменьшить движение» только затухание.
+    static func glassContent(reduceMotion: Bool) -> AnyTransition {
+        let hidden = SoftFocus(radius: reduceMotion ? 0 : Theme.revealBlur, opacity: 0)
+        let shown = SoftFocus(radius: 0, opacity: 1)
+        return .asymmetric(
+            insertion: .modifier(active: hidden, identity: shown).animation(Theme.revealIn),
+            removal: .opacity.animation(Theme.revealOut))
+    }
 }
 
 // MARK: - Type

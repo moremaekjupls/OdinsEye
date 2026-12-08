@@ -53,7 +53,12 @@ struct LockControlsView: View {
     private var bigCover: some View {
         Button(action: toggleCover) { coverImage }
             .buttonStyle(PressScaleStyle(scale: 0.985))
-            .transition(.scale(scale: 0.9, anchor: .bottomLeading).combined(with: .opacity))
+            .transition(
+                .scale(scale: 0.9, anchor: .bottomLeading)
+                    .combined(with: .modifier(
+                        active: CoverFocus(radius: reduceMotion ? 0 : Theme.revealBlur),
+                        identity: CoverFocus(radius: 0)))
+                    .combined(with: .opacity))
             .accessibilityLabel(localized("Close cover"))
     }
 
@@ -102,18 +107,24 @@ struct LockControlsView: View {
     private func header(_ position: TimeInterval) -> some View {
         HStack(alignment: .center, spacing: 12) {
             thumbnail
-            VStack(alignment: .leading, spacing: 0) {
-                Text(media.track?.title ?? "")
-                    .font(.system(size: 15, weight: .semibold))
-                    .tracking(-0.1)
-                    .lineLimit(1)
-                // Исполнитель, а когда у песни есть текст, поверх него строка текста:
-                // она занимает то же место, так что таблетка не прыгает.
-                Text(subtitle(position))
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.55))
-                    .lineLimit(1)
+            ZStack(alignment: .leading) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(media.track?.title ?? "")
+                        .font(.system(size: 15, weight: .semibold))
+                        .tracking(-0.1)
+                        .lineLimit(1)
+                    // Исполнитель, а когда у песни есть текст, поверх него строка текста:
+                    // она занимает то же место, так что таблетка не прыгает.
+                    Text(subtitle(position))
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.55))
+                        .lineLimit(1)
+                }
+                .id(media.track?.key)
+                .transition(.glassContent(reduceMotion: reduceMotion))
             }
+            // Только смена песни: тики часов раз в полсекунды анимацию не трогают.
+            .animation(Theme.artworkAnimation, value: media.track?.key)
             Spacer(minLength: 0)
             Image(systemName: "waveform")
                 .font(.system(size: 16, weight: .regular))
@@ -196,6 +207,11 @@ struct LockControlsView: View {
         .buttonStyle(LockButtonStyle())
         .frame(height: 36)
     }
+}
+
+private struct CoverFocus: ViewModifier {
+    let radius: CGFloat
+    func body(content: Content) -> some View { content.blur(radius: radius) }
 }
 
 /// Нажатие отвечает сразу, на касании: лёгкое сжатие и затемнение. Подсветки

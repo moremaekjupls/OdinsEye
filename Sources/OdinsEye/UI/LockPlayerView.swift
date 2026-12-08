@@ -11,6 +11,11 @@ private let tapLog = Logger(subsystem: "com.moremaekjupls.odinseye", category: "
 @MainActor
 final class LockCoverState: ObservableObject {
     @Published var expanded = false
+    /// Окно уже выросло под обложку (до анимации и после неё): свёрнутый плеер
+    /// внутри такого окна стоит со сдвигом и на экране не прыгает.
+    @Published var roomy = false
+    /// Просит владельца окна увеличить его сейчас, до начала движения.
+    var makeRoom: (() -> Void)?
 }
 
 /// Экран блокировки как у плеера на iPhone: компактная стеклянная таблетка с
@@ -37,15 +42,34 @@ struct LockControlsView: View {
     private func toggleCover() {
         guard layout.coverSide > 0 else { return }
         tapLog.notice("tap: cover expanded=\(!cover.expanded, privacy: .public)")
-        withAnimation(motion) { cover.expanded.toggle() }
+        guard !cover.expanded else {
+            withAnimation(motion) { cover.expanded = false }
+            return
+        }
+        cover.roomy = true
+        cover.makeRoom?()
+        // Два кадра, чтобы выросшее окно нарисовалось в исходном положении.
+        let state = cover
+        let animation = motion
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.033) {
+            MainActor.assumeIsolated { withAnimation(animation) { state.expanded = true } }
+        }
     }
 
     var body: some View {
         VStack(spacing: LockScreenPolicy.gap) {
             if cover.expanded, layout.coverSide > 0 { bigCover }
-            player
+            player.frame(width: layout.playerWidth)
         }
+        .padding(.top, topPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    /// В выросшем окне: свёрнутый плеер стоит на своём месте под часами, а над
+    /// раскрытой обложкой остаётся поле для её тени.
+    private var topPadding: CGFloat {
+        guard cover.roomy, layout.coverSide > 0 else { return 0 }
+        return cover.expanded ? LockScreenPolicy.coverMargin : layout.topInset
     }
 
     // MARK: - Обложка

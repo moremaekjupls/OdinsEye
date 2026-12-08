@@ -97,8 +97,17 @@ enum E2E {
         await sleep(0.7)
         check("tap shows big cover", vm.lockScreen.cover.expanded && near(window.frame, layout.frame), "\(window.frame)")
         shot(window, "cover")
+        if let backdrop = vm.lockScreen.backdrop {
+            check("backdrop fills the screen", near(backdrop.frame, layout.screen), "\(backdrop.frame)")
+            check("backdrop never takes the mouse", backdrop.ignoresMouseEvents && !backdrop.canBecomeKey)
+            check("backdrop is under the player", backdrop.level.rawValue < window.level.rawValue)
+            shot(backdrop, "backdrop")
+        } else {
+            check("backdrop shown", false)
+        }
         await click(window, at: CGPoint(x: window.frame.width / 2, y: window.frame.height - 40))
         await sleep(1.2)
         check("tap hides big cover", !vm.lockScreen.cover.expanded && near(window.frame, layout.collapsedFrame), "\(window.frame)")
+        check("backdrop removed", vm.lockScreen.backdrop == nil)
     }
 }

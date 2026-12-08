@@ -57,6 +57,12 @@ final class LockScreenPlayer: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] expanded in MainActor.assumeIsolated { self?.resizeForCover(expanded) } }
             .store(in: &cancellables)
+        cover.makeRoom = { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, let window = self.panels.first ?? self.previewWindow, let layout = self.layout else { return }
+                window.setFrame(layout.frame, display: true)
+            }
+        }
     }
 
     func start() {
@@ -195,24 +201,78 @@ final class LockScreenPlayer: ObservableObject {
 
     private(set) var previewWindow: NSPanel?
 
-    /// Раскрытие растит окно сразу (оно прозрачное, пустое место не видно), а
-    /// сжатие ждёт, пока обложка уйдёт: иначе её обрежет окно.
+    /// Раскрытие растит окно сразу (оно прозрачное, пустое место не видно) и
+    /// кладёт под него фон на весь экран, а сжатие ждёт, пока обложка уйдёт:
+    /// иначе её обрежет окно.
     private func resizeForCover(_ expanded: Bool) {
         guard let window = panels.first ?? previewWindow, let layout else { return }
         if expanded {
             window.setFrame(layout.frame, display: true)
+            showBackdrop(under: window, on: layout.screen)
         } else {
+            fadeOutBackdrop()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self, weak window] in
                 MainActor.assumeIsolated {
                     guard let self, let window, !self.cover.expanded, let layout = self.layout else { return }
                     window.setFrame(layout.collapsedFrame, display: true)
+                    self.cover.roomy = false
                 }
             }
         }
     }
 
+    /// Фон на весь экран. Он никогда не ловит мышь и не берёт клавиатуру:
+    /// нажатия мимо плеера и пароль остаются системными. Живёт только пока
+    /// обложка раскрыта.
+    private func showBackdrop(under card: NSWindow, on frame: CGRect) {
+        let window: NSPanel
+        if let backdrop {
+            window = backdrop
+        } else {
+            window = LockWindow(contentRect: frame, interactive: false)
+            window.contentView = NSHostingView(rootView: LockBackdropView(media: media))
+            window.level = NSWindow.Level(rawValue: card.level.rawValue - 1)
+            window.setFrame(frame, display: false)
+            window.alphaValue = 0
+            window.orderFrontRegardless()
+            space?.delegate(window)
+            backdrop = window
+        }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.3
+            window.animator().alphaValue = 1
+        }
+    }
+
+    private func fadeOutBackdrop() {
+        guard let backdrop else { return }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.25
+            backdrop.animator().alphaValue = 0
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, !self.cover.expanded else { return }
+                self.removeBackdrop()
+            }
+        }
+    }
+
+    private func removeBackdrop() {
+        guard let window = backdrop else { return }
+        space?.undelegate(window)
+        window.orderOut(nil)
+        window.contentView = nil
+        backdrop = nil
+    }
+
+    private(set) var backdrop: NSPanel?
+
     private func hide() {
         cover.expanded = false
+        cover.roomy = false
+        // До закрытия пространства SkyLight и до стирания метки.
+        removeBackdrop()
         if let space {
             for panel in panels { space.undelegate(panel) }
             space.close()

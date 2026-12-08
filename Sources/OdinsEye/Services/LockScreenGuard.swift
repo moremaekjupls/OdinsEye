@@ -30,43 +30,61 @@ enum LockScreenPolicy {
         enabled && available && locked && hasTrack
     }
 
-    /// Верх раскладки: под системными часами и датой.
+    /// Верх свёрнутого плеера: под системными часами и датой.
     static let topFraction: CGFloat = 0.32
     /// Низ экрана принадлежит системе: поле пароля и Touch ID.
     static let reservedBottomFraction: CGFloat = 0.26
+    /// Раскрытая обложка поднимается выше плеера. Низ у неё тот же: зона пароля.
+    static let expandedTopFraction: CGFloat = 0.23
     /// Плеер: высота таблетки, зазор до обложки, ширина колонки, предел обложки.
     static let playerHeight: CGFloat = 128
     static let gap: CGFloat = 14
     static let columnWidth: CGFloat = 360
-    static let maxCover: CGFloat = 340
+    static let maxCover: CGFloat = 520
+    /// Поля вокруг большой обложки, чтобы окно не обрезало тень.
+    static let coverMargin: CGFloat = 24
     /// Обложка меньше этого не показывается: на низком экране остаётся один плеер.
     static let minCover: CGFloat = 110
 
-    /// Что где стоит: окно, сторона обложки (0, если не помещается) и высота плеера.
+    /// Что где стоит: окно с раскрытой обложкой, сторона обложки (0, если не
+    /// помещается), плеер и весь экран для фона.
     struct Layout: Equatable {
         var frame: CGRect
         var coverSide: CGFloat
         var playerHeight: CGFloat
+        var playerWidth: CGFloat
+        /// Насколько верх свёрнутого плеера ниже верха раскрытого окна.
+        var topInset: CGFloat
+        var screen: CGRect
 
-        /// Окно, пока обложка скрыта: один плеер на месте верха раскладки.
+        /// Окно, пока обложка скрыта: один плеер под часами.
         var collapsedFrame: CGRect {
-            CGRect(x: frame.minX, y: frame.maxY - playerHeight, width: frame.width, height: playerHeight)
+            CGRect(
+                x: frame.midX - playerWidth / 2, y: frame.maxY - topInset - playerHeight,
+                width: playerWidth, height: playerHeight)
         }
     }
 
-    /// Раскладка в координатах экрана: колонка по центру под часами, обложка над
-    /// плеером, всё целиком выше нижней зоны, даже на низком или узком экране.
-    /// Обложка занимает то, что остаётся от плеера, но не больше `maxCover`.
+    /// Раскладка в координатах экрана, колонка по центру. Свёрнутый плеер стоит
+    /// под часами выше нижней зоны; раскрытая обложка поднимается выше и берёт
+    /// всю высоту между часами и паролем, но не больше `maxCover`.
     static func layout(on screen: CGRect) -> Layout {
-        let top = screen.maxY - screen.height * topFraction
-        let floor = screen.minY + screen.height * reservedBottomFraction
-        let available = max(top - floor, 0)
-        let width = min(columnWidth, screen.width * 0.9)
-        let player = min(playerHeight, available)
-        var cover = min(maxCover, width, available - player - gap)
+        let collapsedTop = screen.maxY - screen.height * topFraction
+        let collapsedFloor = screen.minY + screen.height * reservedBottomFraction
+        let playerWidth = min(columnWidth, screen.width * 0.9)
+        let player = min(playerHeight, max(collapsedTop - collapsedFloor, 0))
+        let top = screen.maxY - screen.height * expandedTopFraction
+        var cover = min(maxCover, screen.width * 0.9 - 2 * coverMargin, max(top - collapsedFloor, 0) - player - gap - coverMargin)
         if cover < minCover { cover = 0 }
-        let height = cover > 0 ? cover + gap + player : player
+        guard cover > 0 else {
+            let frame = CGRect(x: screen.midX - playerWidth / 2, y: collapsedTop - player, width: playerWidth, height: player)
+            return Layout(frame: frame, coverSide: 0, playerHeight: player, playerWidth: playerWidth, topInset: 0, screen: screen)
+        }
+        let width = max(playerWidth, cover + 2 * coverMargin)
+        let height = coverMargin + cover + gap + player
         let frame = CGRect(x: screen.midX - width / 2, y: top - height, width: width, height: height)
-        return Layout(frame: frame, coverSide: cover, playerHeight: player)
+        return Layout(
+            frame: frame, coverSide: cover, playerHeight: player, playerWidth: playerWidth,
+            topInset: top - collapsedTop, screen: screen)
     }
 }

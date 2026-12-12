@@ -36,6 +36,10 @@ if [ "${DEVELOPER%/}" = "/Library/Developer/CommandLineTools" ]; then
     )
 fi
 
+# Тесты создают настоящие панели, а те читают ConfigStore: настоящий
+# config.json им не нужен.
+export ODINSEYE_SUPPORT_DIR="$(mktemp -d /tmp/odinseye-test.XXXXXX)"
+
 # `${ARGS[@]+...}` вместо простого `${ARGS[@]}`: под `set -u` в bash 3.2 —
 # а это тот bash, что стоит на macOS и на раннере — раскрытие пустого массива
 # считается обращением к неустановленной переменной. При полном Xcode массив

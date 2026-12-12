@@ -61,6 +61,28 @@ import Testing
         #expect(abs(LockScreenPolicy.passwordStrip(on: screen) - 66) < 0.5)
     }
 
+    /// Кадр 7b целиком в масштабе экрана, как картинка из Figma: масштаб
+    /// min(высота / 680, ширина / 900), низ холста на низу экрана. Обложка,
+    /// таблетка, часы и полоса пароля растут вместе, промежутки те же.
+    @Test func wholeFrameScalesWithTheScreen() {
+        for screen in Self.screens {
+            let l = LockScreenPolicy.layout(on: screen)
+            guard l.coverSide > 0 else { continue }
+            let k = LockScreenPolicy.frameScale(on: screen)
+            #expect(abs(k - min(screen.height / 680, screen.width / 900)) < 0.001)
+            #expect(abs(l.coverSide - 260 * k) < 0.5)
+            #expect(abs(l.playerWidth(expanded: true) - 380 * k) < 0.5)
+            #expect(abs(l.expandedPlayerHeight - 140 * k) < 0.5)
+            #expect(abs(LockScreenPolicy.passwordStrip(on: screen) - 66 * k) < 0.5)
+            let canvasTop = screen.minY + 680 * k
+            #expect(abs(canvasTop - l.coverTop - 200 * k) < 0.5)
+            #expect(abs(canvasTop - l.expandedPlayerTop - 474 * k) < 0.5)
+            let clock = LockScreenPolicy.clock(on: screen)
+            #expect(abs(clock.timeTop - (screen.maxY - canvasTop + 80 * k)) < 0.5)
+            #expect(abs(clock.scale - k) < 0.001)
+        }
+    }
+
     /// На любом экране, где обложка помещается: стопка стоит на полосе пароля,
     /// обложка не залезает на часы, окно вмещает и свёрнутую таблетку, и
     /// раскрытую стопку с полями для тени.
@@ -71,13 +93,13 @@ import Testing
             let strip = LockScreenPolicy.passwordStrip(on: screen)
             let bottom = l.expandedPlayerTop - l.expandedPlayerHeight
             #expect(abs(bottom - (screen.minY + strip)) < 0.5)
-            #expect(abs(l.coverTop - l.coverSide - LockScreenPolicy.gap - l.expandedPlayerTop) < 0.5)
+            #expect(abs(l.coverTop - l.coverSide - LockScreenPolicy.gap * LockScreenPolicy.frameScale(on: screen) - l.expandedPlayerTop) < 0.5)
             let clock = LockScreenPolicy.clock(on: screen)
-            #expect(l.coverTop <= screen.maxY - clock.timeTop - LockScreenPolicy.clockHeight - 18 + 0.5)
+            #expect(l.coverTop <= screen.maxY - clock.timeTop - (LockScreenPolicy.clockHeight + 18) * clock.scale + 0.5)
             #expect(l.frame.contains(l.collapsedFrame))
             #expect(l.frame.maxY >= l.coverTop + LockScreenPolicy.coverMargin - 0.5)
             #expect(l.frame.minY <= bottom - LockScreenPolicy.shadowMargin + 0.5)
-            #expect(l.frame.width >= 380 + 2 * LockScreenPolicy.coverMargin)
+            #expect(l.frame.width >= l.playerWidth(expanded: true) + 2 * LockScreenPolicy.coverMargin)
             #expect(abs(l.coverInset - (l.frame.maxY - l.coverTop)) < 0.5)
             #expect(abs(l.frame.maxY - l.collapsedFrame.maxY - l.topInset) < 0.5)
         }

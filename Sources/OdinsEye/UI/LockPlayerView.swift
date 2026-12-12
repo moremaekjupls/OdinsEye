@@ -33,9 +33,13 @@ struct LockControlsView: View {
     /// Маленькая и большая обложка один предмет: большая растёт из места маленькой.
     @Namespace private var coverSpace
 
-    private var pill: RoundedRectangle { RoundedRectangle(cornerRadius: 28, style: .continuous) }
+    /// Масштаб кадра 7b на этом экране: раскрытый вид растёт целиком.
+    private var k: CGFloat { LockScreenPolicy.frameScale(on: layout.screen) }
+    private var pill: RoundedRectangle {
+        RoundedRectangle(cornerRadius: isExpanded ? 28 * k : 28, style: .continuous)
+    }
     private var coverShape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: LockScreenPolicy.coverRadius, style: .continuous)
+        RoundedRectangle(cornerRadius: LockScreenPolicy.coverRadius * k, style: .continuous)
     }
 
     /// Пружина без отскока: обложка и таблетка движутся одним жестом и могут
@@ -64,7 +68,7 @@ struct LockControlsView: View {
     }
 
     var body: some View {
-        VStack(spacing: LockScreenPolicy.gap) {
+        VStack(spacing: LockScreenPolicy.gap * (layout.coverSide > 0 ? k : 1)) {
             if cover.expanded, layout.coverSide > 0 { bigCover }
             player.frame(width: layout.playerWidth(expanded: cover.expanded))
         }
@@ -100,7 +104,7 @@ struct LockControlsView: View {
             .clipShape(coverShape)
             // Кромка 10 % и тень 45 % / 36 / y16, как в кадре 7b.
             .overlay(coverShape.strokeBorder(Color.white.opacity(0.1), lineWidth: 1))
-            .shadow(color: .black.opacity(0.45), radius: 18, y: 16)
+            .shadow(color: .black.opacity(0.45), radius: 18 * k, y: 16 * k)
     }
 
     @ViewBuilder private var artworkImage: some View {
@@ -111,6 +115,16 @@ struct LockControlsView: View {
                 Color.white.opacity(0.1)
                 Image(systemName: "music.note").font(.system(size: 44)).foregroundStyle(.white.opacity(0.4))
             }
+        }
+    }
+
+    /// Раскрытая таблетка как в кадре 7b в обоих видах: стекло с чёрным 12 %
+    /// поверх размытой обложки. Без системного стекла — полупрозрачный чёрный.
+    @ViewBuilder private var expandedSurface: some View {
+        if GlassSupport.available {
+            GlassSurface(shape: pill, tint: 0.12)
+        } else {
+            pill.fill(Color.black.opacity(0.45))
         }
     }
 
@@ -132,7 +146,10 @@ struct LockControlsView: View {
             let position = media.livePosition()
             ZStack {
                 if isExpanded {
+                    // Таблетка кадра 380×140, увеличенная целиком под экран.
                     expandedContent(position)
+                        .frame(width: LockScreenPolicy.expandedColumnWidth, height: LockScreenPolicy.expandedPlayerHeight)
+                        .scaleEffect(k)
                         .transition(.glassContent(reduceMotion: reduceMotion))
                 } else {
                     VStack(spacing: 8) {
@@ -149,7 +166,7 @@ struct LockControlsView: View {
             .frame(maxWidth: .infinity)
             .frame(height: layout.playerHeight(expanded: cover.expanded))
             .glassLegible(config.glass && GlassSupport.available)
-            .background(lockSurface(pill))
+            .background(isExpanded ? AnyView(expandedSurface) : AnyView(lockSurface(pill)))
             .foregroundStyle(.white)
             // Тень только у раскрытой: её окно с полями. У свёрнутой окно ровно
             // по таблетке, и тень обрезалась бы в бледную рамку.

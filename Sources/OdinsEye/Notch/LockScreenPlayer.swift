@@ -183,9 +183,9 @@ final class LockScreenPlayer: ObservableObject {
     /// без SkyLight и без метки. Нужна, чтобы смотреть дизайн, не блокируя Mac.
     func showPreview() {
         guard let screen = screen() else { return }
-        var laidOut = LockScreenPolicy.layout(on: screen.frame)
-        // Посреди экрана, а не под часами: смотреть дизайн, не блокируя Mac.
-        laidOut.frame.origin.y = screen.frame.midY - laidOut.frame.height / 2
+        // На тех же местах, что и на блокировке: раскрытый вид кадра 7b
+        // стоит относительно своих часов на фоне, и сдвиг окна разъехался бы с ним.
+        let laidOut = LockScreenPolicy.layout(on: screen.frame)
         layout = laidOut
         let frame = laidOut.collapsedFrame
         let card = LockWindow(contentRect: frame, interactive: true)

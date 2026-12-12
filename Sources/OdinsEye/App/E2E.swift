@@ -184,8 +184,9 @@ enum E2E {
         await click(window, at: CGPoint(x: 20 + 23, y: window.frame.height - 14 - 23))
         await sleep(0.7)
         check("tap shows big cover", vm.lockScreen.cover.expanded && near(window.frame, layout.frame), "\(window.frame)")
-        check("cover is 260", layout.coverSide == LockScreenPolicy.maxCover, "cover \(layout.coverSide)")
-        check("pill widens to 380", layout.playerWidth(expanded: true) == LockScreenPolicy.expandedColumnWidth
+        let k = LockScreenPolicy.frameScale(on: layout.screen)
+        check("cover is 260 x frame scale", abs(layout.coverSide - LockScreenPolicy.maxCover * k) < 0.5, "cover \(layout.coverSide)")
+        check("pill is 380 x frame scale", abs(layout.playerWidth(expanded: true) - LockScreenPolicy.expandedColumnWidth * k) < 0.5
               && layout.collapsedFrame.width == LockScreenPolicy.columnWidth)
         check("no thumbnail while expanded", !layout.showsThumbnail(expanded: vm.lockScreen.cover.expanded))
         shot(window, "cover")

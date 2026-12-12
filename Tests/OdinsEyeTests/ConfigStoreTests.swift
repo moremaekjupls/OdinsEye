@@ -51,8 +51,8 @@ struct ConfigStoreTests {
     @Test func lockAndPanelTintAreIndependent() throws {
         let store = ConfigStore(file: try Self.tempFile())
         store.glassTint = 0.2
-        store.lockGlassTint = 0.7
-        #expect(store.glassTint == 0.2 && store.lockGlassTint == 0.7)
+        store.lockGlassTint = 0.1
+        #expect(store.glassTint == 0.2 && store.lockGlassTint == 0.1)
     }
 
     /// «Сбросить настройки» применяет профиль «Обычный». Он должен совпадать с

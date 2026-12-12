@@ -18,7 +18,7 @@ import Testing
 
     @Test func roundTripKeepsEverything() throws {
         var s = SettingsSnapshot()
-        s.glass = true; s.glassTint = 0.4; s.hiddenTabs = ["clipboard"]; s.openDelay = 0.3
+        s.glass = true; s.glassTint = 0.25; s.hiddenTabs = ["clipboard"]; s.openDelay = 0.3
         let back = try JSONDecoder().decode(SettingsSnapshot.self, from: JSONEncoder().encode(s))
         #expect(back == s)
     }

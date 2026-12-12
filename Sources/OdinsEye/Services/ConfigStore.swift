@@ -123,7 +123,10 @@ final class ConfigStore: ObservableObject {
     /// wrong.
     @Published private(set) var fileBroken = false
 
-    private var value: File
+    private var value: File {
+        // Цвет подписей читают из любого места отрисовки: держим копию вида.
+        didSet { if value.glass != oldValue.glass { Theme.glassChosen = value.glass } }
+    }
     private let fileURL: URL
 
     /// Свой файл нужен тестам и проверке E2E: настоящий `config.json` они не трогают.
@@ -145,6 +148,7 @@ final class ConfigStore: ObservableObject {
         }
         lastSaved = Self.dictionary(value)
         moveToBlackIfNeeded()
+        Theme.glassChosen = value.glass
     }
 
     /// Один раз: затемнение прошлой версии (60 / 30 %) уступает стеклу A.

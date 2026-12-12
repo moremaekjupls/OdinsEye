@@ -48,9 +48,26 @@ enum Theme {
     // of macOS, slightly lifted: the panel sits on pure black, where the
     // system values read a step dimmer than on a window background.
 
-    static let primary = Color.white.opacity(0.92)
-    static let secondary = Color.white.opacity(0.6)
-    static let tertiary = Color.white.opacity(0.38)
+    enum Label { case primary, secondary, tertiary }
+
+    /// В виде «Стекло» серые подписи на светлых обоях пропадали: вторичный и
+    /// третичный текст там белые 70 % (с мягкой тенью `glassLegible`).
+    static func labelOpacity(_ label: Label, glass: Bool) -> Double {
+        switch label {
+        case .primary: 0.92
+        case .secondary: glass ? 0.7 : 0.6
+        case .tertiary: glass ? 0.7 : 0.38
+        }
+    }
+
+    /// Выбран ли вид «Стекло». Копия из ConfigStore: подписи читают её из
+    /// любого контекста отрисовки. Пишется только с главного потока.
+    nonisolated(unsafe) static var glassChosen = false
+    static var glassActive: Bool { glassChosen && GlassSupport.available }
+
+    static let primary = Color.white.opacity(labelOpacity(.primary, glass: false))
+    static var secondary: Color { Color.white.opacity(labelOpacity(.secondary, glass: glassActive)) }
+    static var tertiary: Color { Color.white.opacity(labelOpacity(.tertiary, glass: glassActive)) }
     static let surface = Color.white.opacity(0.08)
     static let surfaceHover = Color.white.opacity(0.14)
     static let surfacePressed = Color.white.opacity(0.2)

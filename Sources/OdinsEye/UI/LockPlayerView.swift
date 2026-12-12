@@ -170,7 +170,7 @@ struct LockControlsView: View {
                         .foregroundStyle(.white.opacity(0.92))
                     Text(subtitle(position))
                         .font(.system(size: 12))
-                        .foregroundStyle(.white.opacity(0.6))
+                        .foregroundStyle(Theme.secondary)
                 }
                 .lineLimit(1)
                 .id(media.track?.key)
@@ -221,7 +221,7 @@ struct LockControlsView: View {
             Text("−" + formatTime(max(media.duration - position, 0))).frame(width: 36, alignment: .trailing)
         }
         .font(.system(size: 10, weight: .medium).monospacedDigit())
-        .foregroundStyle(.white.opacity(0.38))
+        .foregroundStyle(Theme.tertiary)
         .frame(height: 14)
     }
 
@@ -239,7 +239,7 @@ struct LockControlsView: View {
                     // она занимает то же место, так что таблетка не прыгает.
                     Text(subtitle(position))
                         .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.55))
+                        .foregroundStyle(Theme.glassActive ? Theme.secondary : .white.opacity(0.55))
                         .lineLimit(1)
                 }
                 .id(media.track?.key)
@@ -289,7 +289,7 @@ struct LockControlsView: View {
             Text("-" + formatTime(max(media.duration - position, 0))).frame(width: 40, alignment: .trailing)
         }
         .font(.system(size: 11, weight: .medium).monospacedDigit())
-        .foregroundStyle(.white.opacity(0.5))
+        .foregroundStyle(Theme.glassActive ? Theme.secondary : .white.opacity(0.5))
     }
 
     // MARK: - Кнопки

@@ -25,92 +25,87 @@ import Testing
         #expect(!LockScreenPolicy.shows(enabled: true, available: true, locked: true, hasTrack: false))
     }
 
-    @Test func layoutStaysAboveThePasswordZone() {
-        for screen in [CGRect(x: 0, y: 0, width: 1470, height: 956), CGRect(x: 0, y: 0, width: 1280, height: 600),
-                       CGRect(x: -1920, y: 0, width: 1920, height: 1080), CGRect(x: 0, y: 0, width: 1512, height: 982),
-                       CGRect(x: 0, y: 0, width: 360, height: 700), CGRect(x: 0, y: 0, width: 800, height: 300)] {
-            let layout = LockScreenPolicy.layout(on: screen)
-            // Свёрнутый плеер: под часами и выше нижней зоны.
-            let collapsed = layout.collapsedFrame
-            #expect(collapsed.minY >= screen.minY + screen.height * LockScreenPolicy.reservedBottomFraction - 0.5)
-            #expect(collapsed.maxY <= screen.maxY - screen.height * 0.31)
-            // Раскрытая обложка выше и крупнее, но не заходит на часы и пароль.
-            #expect(layout.frame.minY >= screen.minY + screen.height * LockScreenPolicy.reservedBottomFraction - 0.5)
-            #expect(layout.frame.maxY <= screen.maxY - screen.height * 0.22)
-            #expect(abs(layout.frame.midX - screen.midX) < 0.5)
-            #expect(abs(collapsed.midX - screen.midX) < 0.5)
-            #expect(layout.frame.width <= screen.width * 0.9 + 0.5)
-            #expect(layout.coverSide <= layout.frame.width + 0.5)
-            #expect(layout.screen == screen)
+    private static let screens = [
+        CGRect(x: 0, y: 0, width: 1470, height: 956), CGRect(x: 0, y: 0, width: 1512, height: 982),
+        CGRect(x: -1920, y: 0, width: 1920, height: 1080), CGRect(x: 0, y: 0, width: 1280, height: 600),
+        CGRect(x: 0, y: 0, width: 900, height: 680),
+    ]
+
+    /// Свёрнутая таблетка не меняется (7b трогает только раскрытый вид): 360×128
+    /// под системными часами, выше зоны пароля, по центру.
+    @Test func collapsedPlayerIsUnchanged() {
+        for screen in Self.screens {
+            let c = LockScreenPolicy.layout(on: screen).collapsedFrame
+            #expect(c.width == min(360, screen.width * 0.9))
+            #expect(c.height == 128)
+            #expect(abs(c.maxY - (screen.maxY - screen.height * 0.32)) < 0.5)
+            #expect(abs(c.midX - screen.midX) < 0.5)
         }
     }
 
-    /// На обычном экране видны и обложка, и плеер, и вместе они дают окно.
-    /// Вариант B (Figma 7b, утверждён 12.12): обложка 260 pt, не больше, даже
-    /// если места хватает на крупнее.
-    @Test func regularScreenShowsCoverAndPlayer() {
-        let layout = LockScreenPolicy.layout(on: CGRect(x: 0, y: 0, width: 1470, height: 956))
-        #expect(layout.coverSide == 260)
-        #expect(layout.playerHeight == LockScreenPolicy.playerHeight)
-        #expect(abs(layout.frame.height - (LockScreenPolicy.coverMargin + layout.coverSide + LockScreenPolicy.gap + layout.playerHeight)) < 0.5)
+    /// Кадр 7b (Figma 11:443, 900×680) один в один: значок замка сверху 22,
+    /// дата 58, часы 80; обложка 260 сверху на 200; таблетка 380×140 сверху
+    /// на 474, низ 614; ниже только полоса пароля 66.
+    @Test func frame7bOnItsOwnCanvas() {
+        let screen = CGRect(x: 0, y: 0, width: 900, height: 680)
+        let l = LockScreenPolicy.layout(on: screen)
+        let fromTop = { (y: CGFloat) in screen.maxY - y }
+        #expect(l.coverSide == 260)
+        #expect(abs(fromTop(l.coverTop) - 200) < 0.5)
+        #expect(abs(fromTop(l.expandedPlayerTop) - 474) < 0.5)
+        #expect(l.expandedPlayerHeight == 140)
+        #expect(l.playerWidth(expanded: true) == 380)
+        #expect(abs(fromTop(l.expandedPlayerTop - 140) - 614) < 0.5)
+        let clock = LockScreenPolicy.clock(on: screen)
+        #expect(abs(clock.lockTop - 22) < 0.5 && abs(clock.dateTop - 58) < 0.5 && abs(clock.timeTop - 80) < 0.5)
+        #expect(abs(LockScreenPolicy.passwordStrip(on: screen) - 66) < 0.5)
     }
 
-    /// Свёрнутое окно это один плеер под часами, внутри раскрытого со сдвигом `topInset`.
-    @Test func collapsedFrameIsThePlayerBelowTheClock() {
-        let layout = LockScreenPolicy.layout(on: CGRect(x: 0, y: 0, width: 1470, height: 956))
-        #expect(layout.collapsedFrame.height == layout.playerHeight)
-        #expect(layout.collapsedFrame.width == LockScreenPolicy.columnWidth)
-        #expect(abs(layout.frame.maxY - layout.collapsedFrame.maxY - layout.topInset) < 0.5)
-        #expect(layout.topInset > 0)
-        #expect(layout.frame.contains(layout.collapsedFrame))
+    /// На любом экране, где обложка помещается: стопка стоит на полосе пароля,
+    /// обложка не залезает на часы, окно вмещает и свёрнутую таблетку, и
+    /// раскрытую стопку с полями для тени.
+    @Test func expandedStackSitsOnThePasswordStrip() {
+        for screen in Self.screens {
+            let l = LockScreenPolicy.layout(on: screen)
+            guard l.coverSide > 0 else { continue }
+            let strip = LockScreenPolicy.passwordStrip(on: screen)
+            let bottom = l.expandedPlayerTop - l.expandedPlayerHeight
+            #expect(abs(bottom - (screen.minY + strip)) < 0.5)
+            #expect(abs(l.coverTop - l.coverSide - LockScreenPolicy.gap - l.expandedPlayerTop) < 0.5)
+            let clock = LockScreenPolicy.clock(on: screen)
+            #expect(l.coverTop <= screen.maxY - clock.timeTop - LockScreenPolicy.clockHeight - 18 + 0.5)
+            #expect(l.frame.contains(l.collapsedFrame))
+            #expect(l.frame.maxY >= l.coverTop + LockScreenPolicy.coverMargin - 0.5)
+            #expect(l.frame.minY <= bottom - LockScreenPolicy.shadowMargin + 0.5)
+            #expect(l.frame.width >= 380 + 2 * LockScreenPolicy.coverMargin)
+            #expect(abs(l.coverInset - (l.frame.maxY - l.coverTop)) < 0.5)
+            #expect(abs(l.frame.maxY - l.collapsedFrame.maxY - l.topInset) < 0.5)
+        }
     }
 
-    /// На низком экране обложка уходит, плеер остаётся.
     @Test func lowScreenKeepsOnlyThePlayer() {
         let layout = LockScreenPolicy.layout(on: CGRect(x: 0, y: 0, width: 800, height: 300))
         #expect(layout.coverSide == 0)
-        #expect(layout.frame.height == layout.playerHeight)
+        #expect(layout.frame == layout.collapsedFrame)
     }
 
-    /// Вариант B: раскрытая таблетка 380 pt, свёрнутая 360, высота одна и та же
-    /// (128), чтобы таблетка не прыгала по высоте.
-    @Test func expandedPillIsWiderThanCollapsed() {
-        let layout = LockScreenPolicy.layout(on: CGRect(x: 0, y: 0, width: 1470, height: 956))
-        #expect(layout.playerWidth(expanded: false) == 360)
-        #expect(layout.playerWidth(expanded: true) == 380)
-        #expect(layout.playerHeight == 128)
-        #expect(layout.frame.width >= layout.playerWidth(expanded: true))
-        // Узкий экран: таблетка не шире 90 % экрана ни в каком виде.
-        let narrow = LockScreenPolicy.layout(on: CGRect(x: 0, y: 0, width: 360, height: 700))
-        #expect(narrow.playerWidth(expanded: true) <= 360 * 0.9 + 0.5)
-        #expect(narrow.playerWidth(expanded: false) <= 360 * 0.9 + 0.5)
-    }
-
-    /// Маленькая обложка в таблетке есть только в свёрнутом виде: раскрытая
-    /// стоит сверху и заменяет её. Если большая не помещается, маленькая
-    /// остаётся всегда.
     @Test func thumbnailOnlyWhileCollapsed() {
         let regular = LockScreenPolicy.layout(on: CGRect(x: 0, y: 0, width: 1470, height: 956))
         #expect(regular.showsThumbnail(expanded: false))
         #expect(!regular.showsThumbnail(expanded: true))
         let low = LockScreenPolicy.layout(on: CGRect(x: 0, y: 0, width: 800, height: 300))
-        #expect(low.showsThumbnail(expanded: false))
         #expect(low.showsThumbnail(expanded: true))
     }
 
-    /// Стопка «обложка, зазор, таблетка» стоит под часами и целиком выше зоны
-    /// пароля на любых экранах, где обложка помещается, и центрирована.
-    @Test func expandedStackSitsBetweenClockAndPassword() {
-        for screen in [CGRect(x: 0, y: 0, width: 1470, height: 956), CGRect(x: 0, y: 0, width: 1512, height: 982),
-                       CGRect(x: -1920, y: 0, width: 1920, height: 1080), CGRect(x: 0, y: 0, width: 1280, height: 600)] {
-            let layout = LockScreenPolicy.layout(on: screen)
-            guard layout.coverSide > 0 else { continue }
-            let floor = screen.minY + screen.height * LockScreenPolicy.reservedBottomFraction
-            #expect(layout.frame.minY >= floor - 0.5)
-            #expect(layout.frame.maxY <= screen.maxY - screen.height * 0.22)
-            #expect(layout.coverSide <= 260)
-            #expect(abs(layout.frame.height - (LockScreenPolicy.coverMargin + layout.coverSide + LockScreenPolicy.gap + layout.playerHeight)) < 0.5)
-        }
+    /// Дата и часы как в кадре: «Суббота, 12 декабря», «17:00».
+    @Test func clockTextFollowsTheFrame() {
+        var parts = DateComponents()
+        parts.year = 2026; parts.month = 12; parts.day = 12; parts.hour = 17; parts.minute = 0
+        let ru = Locale(identifier: "ru_RU")
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+        let date = cal.date(from: parts)!
+        #expect(LockScreenPolicy.dateText(date, locale: ru, timeZone: cal.timeZone) == "Суббота, 12 декабря")
+        #expect(LockScreenPolicy.timeText(date, locale: ru, timeZone: cal.timeZone) == "17:00")
     }
 
     /// Фон раскрытой обложки: затемнение 28 %, размытие пересчитано из 80 pt

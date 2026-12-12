@@ -12,8 +12,11 @@ enum GlassPreview {
         guard ProcessInfo.processInfo.environment["ODINSEYE_SUPPORT_DIR"] != nil,
               let vm = controller.viewModel, let screen = NotchGeometry.notched()?.screen ?? NSScreen.main else { return }
         // «light», «dark», «dark-island», «light-island», «dark-panel», «dark-ears».
+        // Суффикс «-glass» включает вид «Стекло», без него «Чёрный».
         let light = style.hasPrefix("light")
-        let mode = style.split(separator: "-").dropFirst().first.map(String.init)
+        let parts = style.split(separator: "-").map(String.init)
+        let mode = parts.dropFirst().first.flatMap { $0 == "glass" ? nil : $0 }
+        ConfigStore.shared.glass = parts.last == "glass"
 
         // Только полоса под панелью и таблеткой, не весь экран: снимок берёт ровно её.
         let area = CGRect(

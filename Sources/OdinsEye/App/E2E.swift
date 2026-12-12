@@ -149,10 +149,10 @@ enum E2E {
 
         // 1. Ползунки пишутся на диск и не зависят друг от друга.
         config.glassTint = 0.15
-        config.lockGlassTint = 0.7
+        config.lockGlassTint = 0.25
         let disk = (try? JSONSerialization.jsonObject(with: Data(contentsOf: ConfigStore.file))) as? [String: Any]
         check("tint reaches disk", (disk?["glassTint"] as? Double).map { abs($0 - 0.15) < 0.001 } ?? false)
-        check("lock tint independent", (disk?["lockGlassTint"] as? Double).map { abs($0 - 0.7) < 0.001 } ?? false)
+        check("lock tint independent", (disk?["lockGlassTint"] as? Double).map { abs($0 - 0.25) < 0.001 } ?? false)
 
         // 2. Второй стор на тот же файл (как второй экземпляр) не стирает ползунок.
         let other = ConfigStore(file: ConfigStore.file)

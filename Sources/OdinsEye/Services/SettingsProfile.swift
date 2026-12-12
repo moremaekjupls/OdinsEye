@@ -10,9 +10,9 @@ struct SettingsSnapshot: Codable, Equatable, Sendable {
     var hideFromCapture = false
     var glass = true
     /// Насколько стекло затемнено: 0 почти прозрачное, 1 почти чёрное.
-    var glassTint = 0.6
+    var glassTint = ConfigStore.glassATint
     /// То же для карточки на экране блокировки.
-    var lockGlassTint = 0.3
+    var lockGlassTint = ConfigStore.glassALockTint
     var matchSongColor = false
     /// Сколько цвета обложки подмешивается к чёрному фону.
     var songColorStrength = 0.34
@@ -115,7 +115,7 @@ struct SettingsProfile: Codable, Equatable, Identifiable, Sendable {
 
         var glass = normal
         glass.glass = true
-        glass.glassTint = 0.5
+        glass.glassTint = ConfigStore.glassATint
         glass.matchSongColor = true
 
         return [

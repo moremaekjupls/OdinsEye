@@ -42,10 +42,13 @@ final class ConfigStore: ObservableObject {
         var matchSongColor = false
         /// Не раскрывать панель наведением поверх приложения в полноэкранном режиме.
         var hideInFullscreen = false
-        var glassTint = 0.6
+        var glassTint = ConfigStore.glassATint
         /// Затемнение стекла карточки на экране блокировки. Отдельно от панели:
         /// на блокировке под карточкой обои, а не рабочий стол.
-        var lockGlassTint = 0.3
+        var lockGlassTint = ConfigStore.glassALockTint
+        /// Какое стекло уже применено. 0 у файлов до стекла A (12.12): их
+        /// затемнение один раз переводится на новое, дальше ползунок свободен.
+        var glassStyle = ConfigStore.currentGlassStyle
         var songColorStrength = 0.34
         var openDelay = 0.05
         /// Плашка у чёлки, когда включается или выключается Фокус.
@@ -95,6 +98,7 @@ final class ConfigStore: ObservableObject {
             focusOverlay = try c.decodeIfPresent(Bool.self, forKey: .focusOverlay) ?? d.focusOverlay
             showAgent = try c.decodeIfPresent(Bool.self, forKey: .showAgent) ?? d.showAgent
             lockScreenPlayer = try c.decodeIfPresent(Bool.self, forKey: .lockScreenPlayer) ?? d.lockScreenPlayer
+            glassStyle = try c.decodeIfPresent(Int.self, forKey: .glassStyle) ?? 0
             lockScreenTripped = try c.decodeIfPresent(Bool.self, forKey: .lockScreenTripped) ?? d.lockScreenTripped
             // Битый профиль не должен ронять весь файл: читается по одному.
             profiles = (try? c.decodeIfPresent([SettingsProfile].self, forKey: .profiles)) ?? d.profiles
@@ -102,6 +106,11 @@ final class ConfigStore: ObservableObject {
     }
 
     static let shared = ConfigStore(file: ConfigStore.file, migratesLegacy: true)
+
+    /// Стекло A: системное стекло и поверх чёрный 16 % (панель) и 12 % (таблетка).
+    nonisolated static let glassATint = 0.16
+    nonisolated static let glassALockTint = 0.12
+    nonisolated static let currentGlassStyle = 1
 
     /// `~/Library/Application Support/OdinsEye/config.json`.
     static let file = Support.file("config.json")
@@ -133,6 +142,17 @@ final class ConfigStore: ObservableObject {
             write(value)
         }
         lastSaved = Self.dictionary(value)
+        moveToGlassAIfNeeded()
+    }
+
+    /// Один раз: затемнение прошлой версии (60 / 30 %) уступает стеклу A.
+    /// Пишется слиянием, как любая настройка; метка в том же файле.
+    private func moveToGlassAIfNeeded() {
+        guard !fileBroken, value.glassStyle < Self.currentGlassStyle else { return }
+        value.glassTint = Self.glassATint
+        value.lockGlassTint = Self.glassALockTint
+        value.glassStyle = Self.currentGlassStyle
+        mergeAndWrite()
     }
 
     // MARK: - Settings

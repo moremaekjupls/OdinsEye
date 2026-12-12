@@ -4,44 +4,44 @@ import SwiftUI
 /// Одна поверхность-стекло для всего приложения: панель в чёлке, карточка на
 /// экране блокировки. Общая, чтобы стекло везде выглядело одинаково.
 ///
-/// Из чего оно сделано, снизу вверх:
-/// 1. Системное стекло (`glassEffect`, macOS 26) или материал: размытие и
-///    насыщение того, что лежит за окном, как в самой macOS.
-/// 2. Тёмный оттенок: текст на панели белый, и на светлых обоях без него он
-///    не читается. Одна ручка: `tint`.
-/// 3. Волосяная рамка с яркой верхней кромкой: свет цепляется за край, и
-///    поверхность выглядит как предмет, а не как дыра в окне.
+/// Стекло A (Figma 7:382, выбрано 12.12): системное `glassEffect(.regular)` и
+/// поверх тонкий тёмный слой, чтобы белый текст читался на светлых обоях
+/// (панель 16 %, таблетка 12 % по умолчанию, ползунок в настройках). Кромку,
+/// блик и преломление даёт само системное стекло, нарисованных поверх нет.
 ///
-/// «Уменьшить прозрачность» в системных настройках отключает стекло: остаётся
-/// плотная поверхность с той же рамкой, без размытия.
+/// Где системного стекла нет (SDK старше macOS 26, система старше 26), материал
+/// с той же тонировкой и нарисованной волосяной рамкой: без неё материал
+/// выглядит дырой в окне. «Уменьшить прозрачность»: плотная поверхность с рамкой.
 struct GlassSurface<S: Shape>: View {
     let shape: S
     /// Основа оттенка: чёрная или подмешанный цвет обложки.
     var color: Color = .black
     /// Насколько оттенок закрывает стекло, от 0 до 1.
-    var tint: Double = 0.45
+    var tint: Double = ConfigStore.glassATint
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
+        if reduceTransparency {
+            shape.fill(Color(white: 0.11)).overlay(rim)
+        } else {
+            glass
+        }
+    }
+
+    /// Нарисованная рамка с яркой верхней кромкой: только там, где её не даёт система.
+    private var rim: some View {
+        shape.stroke(
+            LinearGradient(
+                colors: [Color.white.opacity(0.42), Color.white.opacity(0.08), Color.white.opacity(0.14)],
+                startPoint: .top, endPoint: .bottom),
+            lineWidth: 1)
+    }
+
+    private var fallback: some View {
         ZStack {
-            if reduceTransparency {
-                shape.fill(Color(white: 0.11))
-            } else {
-                glass
-                shape.fill(color.opacity(tint))
-                // Блик: свет падает сверху слева и гаснет к середине. Чем стекло
-                // прозрачнее, тем он заметнее, иначе прозрачное стекло плоское.
-                shape.fill(
-                    LinearGradient(
-                        colors: [Color.white.opacity(0.16 * (1 - tint) + 0.04), .clear],
-                        startPoint: .topLeading, endPoint: UnitPoint(x: 0.6, y: 0.5)))
-                    .allowsHitTesting(false)
-            }
-            shape.stroke(
-                LinearGradient(
-                    colors: [Color.white.opacity(0.42), Color.white.opacity(0.08), Color.white.opacity(0.14)],
-                    startPoint: .top, endPoint: .bottom),
-                lineWidth: 1)
+            shape.fill(.ultraThinMaterial)
+            shape.fill(color.opacity(tint))
+            rim
         }
     }
 
@@ -53,12 +53,15 @@ struct GlassSurface<S: Shape>: View {
     private var glass: some View {
         #if compiler(>=6.2)
         if #available(macOS 26.0, *) {
+            // Чёрный слой поверх стекла, как в макете: ровное затемнение.
+            // Тонировка самого стекла (`.tint`) красит его сильнее заданного.
             Color.clear.glassEffect(.regular, in: shape)
+                .overlay(shape.fill(color.opacity(tint)).allowsHitTesting(false))
         } else {
-            shape.fill(.ultraThinMaterial)
+            fallback
         }
         #else
-        shape.fill(.ultraThinMaterial)
+        fallback
         #endif
     }
 }

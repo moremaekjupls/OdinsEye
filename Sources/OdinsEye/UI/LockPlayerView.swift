@@ -110,6 +110,15 @@ struct LockControlsView: View {
         }
     }
 
+    /// Вид из настроек: чёрная таблетка или прозрачное стекло.
+    @ViewBuilder private func lockSurface<S: Shape>(_ shape: S) -> some View {
+        if config.glass {
+            GlassSurface(shape: shape, tint: config.lockGlassTint)
+        } else {
+            shape.fill(Color.black)
+        }
+    }
+
     // MARK: - Плеер
 
     private var player: some View {
@@ -127,7 +136,8 @@ struct LockControlsView: View {
             .padding(.bottom, 8)
             .frame(maxWidth: .infinity)
             .frame(height: layout.playerHeight)
-            .background(GlassSurface(shape: pill, tint: config.lockGlassTint))
+            .glassLegible(config.glass && GlassSupport.available)
+            .background(lockSurface(pill))
             .foregroundStyle(.white)
             // Без тени: окно таблетки ровно по её ширине, и тень обрезалась
             // его краем в бледную прямоугольную кайму, заметную на светлых

@@ -7,6 +7,8 @@ struct NotchContentView: View {
     @ObservedObject var panel: PanelState
     /// Ушки при музыке: свёрнутая чёлка зависит от них.
     @ObservedObject var ears: MusicEars
+    /// Вид «Стекло»: тексту нужна мягкая тень.
+    @ObservedObject private var config = ConfigStore.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isOpen: Bool { panel.isActive }
@@ -56,6 +58,7 @@ struct NotchContentView: View {
                 }
             }
             .frame(width: size.width, height: size.height, alignment: .top)
+            .glassLegible(isOpen && config.glass && GlassSupport.available)
             .clipped()
         }
         .frame(width: size.width + 2 * topRadius, height: size.height, alignment: .top)
@@ -226,7 +229,9 @@ private struct PanelBackground: View {
                 shape.fill(paints ? base : Color.clear)
             }
         }
-        .shadow(color: .black.opacity(paints ? 0.5 : 0), radius: 18, y: 8)
+        // Тень только у чёрного: прозрачное стекло видело бы её сквозь себя
+        // и мутнело.
+        .shadow(color: .black.opacity(paints && !(glass && config.glass) ? 0.5 : 0), radius: 18, y: 8)
         .animation(Theme.artworkAnimation, value: songColor)
     }
 }

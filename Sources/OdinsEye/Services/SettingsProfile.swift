@@ -8,11 +8,11 @@ struct SettingsSnapshot: Codable, Equatable, Sendable {
     var lyrics = true
     var haptics = true
     var hideFromCapture = false
-    var glass = true
+    var glass = false
     /// Насколько стекло затемнено: 0 почти прозрачное, 1 почти чёрное.
-    var glassTint = ConfigStore.glassATint
+    var glassTint = ConfigStore.glassTintDefault
     /// То же для карточки на экране блокировки.
-    var lockGlassTint = ConfigStore.glassALockTint
+    var lockGlassTint = ConfigStore.glassTintDefault
     var matchSongColor = false
     /// Сколько цвета обложки подмешивается к чёрному фону.
     var songColorStrength = 0.34
@@ -26,7 +26,7 @@ struct SettingsSnapshot: Codable, Equatable, Sendable {
     /// человек убрал сам.
     var hiddenTabs: [String]?
 
-    static let glassTintRange = 0.0...0.9
+    static let glassTintRange = 0.0...0.3
     static let songColorRange = 0.1...0.6
     static let openDelayRange = 0.0...0.5
 
@@ -115,7 +115,8 @@ struct SettingsProfile: Codable, Equatable, Identifiable, Sendable {
 
         var glass = normal
         glass.glass = true
-        glass.glassTint = ConfigStore.glassATint
+        glass.glassTint = 0
+        glass.lockGlassTint = 0
         glass.matchSongColor = true
 
         return [

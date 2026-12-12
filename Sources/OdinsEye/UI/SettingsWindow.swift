@@ -242,6 +242,28 @@ private struct ToggleRow: View {
 
 /// Ползунок прозрачности стекла, как «Liquid Glass» в системных настройках:
 /// слева прозрачное, справа затемнённое. Значок на каждом конце показывает край.
+/// «Чёрный / Стекло»: два вида чёлки, острова и плеера на блокировке.
+private struct LookRow: View {
+    @Binding var isGlass: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(localized("Look")).font(.system(size: 13, weight: .medium))
+            Spacer(minLength: 12)
+            Picker("", selection: $isGlass) {
+                Text(localized("Black")).tag(false)
+                Text(localized("Glass")).tag(true)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(width: 190)
+            .disabled(!GlassSupport.available)
+        }
+        .padding(.horizontal, 16)
+        .frame(minHeight: 44)
+    }
+}
+
 private struct GlassLevelRow: View {
     let title: String
     @Binding var value: Double
@@ -490,7 +512,7 @@ private struct SettingsPageView: View {
             )
             .disabled(!vm.lockScreen.isAvailable)
         }
-        if #available(macOS 26.0, *) {
+        if config.glass, GlassSupport.available {
             Card(localized("Glass")) {
                 GlassLevelRow(title: localized("Player"), value: number(\.lockGlassTint))
             }
@@ -515,15 +537,14 @@ private struct SettingsPageView: View {
     // MARK: Appearance
 
     @ViewBuilder private var appearance: some View {
-        if #available(macOS 26.0, *) {
-            Card(localized("Glass")) {
-                ToggleRow(title: localized("Glass Panel"), isOn: flag(\.glass))
-                if config.glass {
-                    RowDivider()
-                    GlassLevelRow(title: localized("Notch Panel"), value: number(\.glassTint))
-                }
+        Card(localized("Look")) {
+            LookRow(isGlass: flag(\.glass))
+            if config.glass, GlassSupport.available {
+                RowDivider()
+                GlassLevelRow(title: localized("Notch Panel"), value: number(\.glassTint))
             }
-        } else {
+        }
+        if !GlassSupport.available {
             Text(localized("The glass panel needs macOS 26 or later."))
                 .font(.system(size: 13)).foregroundStyle(.secondary)
         }

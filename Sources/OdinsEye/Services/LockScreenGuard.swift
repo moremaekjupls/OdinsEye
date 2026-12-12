@@ -34,8 +34,6 @@ enum LockScreenPolicy {
     static let topFraction: CGFloat = 0.32
     /// Низ экрана принадлежит системе: поле пароля и Touch ID.
     static let reservedBottomFraction: CGFloat = 0.26
-    /// Раскрытая обложка поднимается выше плеера. Низ у неё тот же: зона пароля.
-    static let expandedTopFraction: CGFloat = 0.23
     /// Плеер: высота таблетки, зазор до обложки, ширина колонки, предел обложки.
     static let playerHeight: CGFloat = 128
     static let gap: CGFloat = 14
@@ -62,21 +60,75 @@ enum LockScreenPolicy {
     /// Обложка меньше этого не показывается: на низком экране остаётся один плеер.
     static let minCover: CGFloat = 110
 
-    /// Что где стоит: окно с раскрытой обложкой, сторона обложки (0, если не
-    /// помещается), плеер и весь экран для фона.
+    // MARK: Раскрытый вид, Figma 7b (11:443, холст 900×680)
+
+    /// Высота холста кадра: вертикальные отступы кадра растягиваются под экран.
+    static let frameHeight: CGFloat = 680
+    /// Полоса пароля внизу (кадр: 66 из 680): единственное, что видно от системы.
+    static func passwordStrip(on screen: CGRect) -> CGFloat { 66 * screen.height / frameHeight }
+    /// Раскрытая таблетка 380×140.
+    static let expandedPlayerHeight: CGFloat = 140
+    /// Часы 84 pt: высота строки в кадре 102, зазор до обложки 18.
+    static let clockHeight: CGFloat = 102
+    /// Поле под тенью таблетки (тень кадра 15 / y10).
+    static let shadowMargin: CGFloat = 26
+
+    /// Верх значка замка, даты и часов от верха экрана (кадр: 22, 58, 80).
+    struct Clock: Equatable {
+        var lockTop: CGFloat
+        var dateTop: CGFloat
+        var timeTop: CGFloat
+    }
+
+    static func clock(on screen: CGRect) -> Clock {
+        let lock = 22 * screen.height / frameHeight
+        return Clock(lockTop: lock, dateTop: lock + 36, timeTop: lock + 58)
+    }
+
+    /// «Суббота, 12 декабря»: день недели с заглавной, число, месяц.
+    static func dateText(_ date: Date, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+        let f = DateFormatter()
+        f.locale = locale
+        f.timeZone = timeZone
+        f.setLocalizedDateFormatFromTemplate("EEEEdMMMM")
+        let text = f.string(from: date)
+        return text.prefix(1).uppercased() + text.dropFirst()
+    }
+
+    /// «17:00» по часам системы (12- или 24-часовой вид из локали).
+    static func timeText(_ date: Date, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+        let f = DateFormatter()
+        f.locale = locale
+        f.timeZone = timeZone
+        f.setLocalizedDateFormatFromTemplate("jmm")
+        return f.string(from: date)
+    }
+
+    /// Что где стоит. Окно одно на оба вида: вмещает свёрнутую таблетку под
+    /// системными часами и раскрытую стопку на полосе пароля.
     struct Layout: Equatable {
         var frame: CGRect
         var coverSide: CGFloat
         var playerHeight: CGFloat
         var playerWidth: CGFloat
-        /// Ширина таблетки, пока обложка раскрыта.
+        /// Раскрытая таблетка: ширина, высота и её верх в координатах экрана.
         var expandedPlayerWidth: CGFloat
-        /// Насколько верх свёрнутого плеера ниже верха раскрытого окна.
+        var expandedPlayerHeight: CGFloat
+        var expandedPlayerTop: CGFloat
+        /// Верх большой обложки в координатах экрана.
+        var coverTop: CGFloat
+        /// Насколько верх свёрнутой таблетки ниже верха окна.
         var topInset: CGFloat
+        /// Насколько верх обложки ниже верха окна.
+        var coverInset: CGFloat
         var screen: CGRect
 
         func playerWidth(expanded: Bool) -> CGFloat {
             expanded && coverSide > 0 ? expandedPlayerWidth : playerWidth
+        }
+
+        func playerHeight(expanded: Bool) -> CGFloat {
+            expanded && coverSide > 0 ? expandedPlayerHeight : playerHeight
         }
 
         /// Маленькая обложка в таблетке: только пока большая не раскрыта. Если
@@ -85,7 +137,7 @@ enum LockScreenPolicy {
             coverSide == 0 || !expanded
         }
 
-        /// Окно, пока обложка скрыта: один плеер под часами.
+        /// Окно, пока обложка скрыта: одна таблетка под часами.
         var collapsedFrame: CGRect {
             CGRect(
                 x: frame.midX - playerWidth / 2, y: frame.maxY - topInset - playerHeight,
@@ -93,29 +145,35 @@ enum LockScreenPolicy {
         }
     }
 
-    /// Раскладка в координатах экрана, колонка по центру. Свёрнутый плеер стоит
-    /// под часами выше нижней зоны; раскрытая обложка поднимается выше и берёт
-    /// всю высоту между часами и паролем, но не больше `maxCover`.
+    /// Раскладка в координатах экрана, всё по центру.
     static func layout(on screen: CGRect) -> Layout {
         let collapsedTop = screen.maxY - screen.height * topFraction
         let collapsedFloor = screen.minY + screen.height * reservedBottomFraction
         let playerWidth = min(columnWidth, screen.width * 0.9)
         let expandedWidth = min(expandedColumnWidth, screen.width * 0.9)
         let player = min(playerHeight, max(collapsedTop - collapsedFloor, 0))
-        let top = screen.maxY - screen.height * expandedTopFraction
-        var cover = min(maxCover, screen.width * 0.9 - 2 * coverMargin, max(top - collapsedFloor, 0) - player - gap - coverMargin)
+        let collapsed = CGRect(x: screen.midX - playerWidth / 2, y: collapsedTop - player, width: playerWidth, height: player)
+
+        // Раскрытая стопка стоит на полосе пароля; обложка не выше часов.
+        let pillBottom = screen.minY + passwordStrip(on: screen)
+        let pillTop = pillBottom + expandedPlayerHeight
+        let clockBottom = screen.maxY - clock(on: screen).timeTop - clockHeight - 18
+        var cover = min(maxCover, screen.width * 0.9 - 2 * coverMargin, clockBottom - pillTop - gap)
         if cover < minCover { cover = 0 }
         guard cover > 0 else {
-            let frame = CGRect(x: screen.midX - playerWidth / 2, y: collapsedTop - player, width: playerWidth, height: player)
             return Layout(
-                frame: frame, coverSide: 0, playerHeight: player, playerWidth: playerWidth,
-                expandedPlayerWidth: playerWidth, topInset: 0, screen: screen)
+                frame: collapsed, coverSide: 0, playerHeight: player, playerWidth: playerWidth,
+                expandedPlayerWidth: playerWidth, expandedPlayerHeight: player, expandedPlayerTop: collapsed.maxY,
+                coverTop: collapsed.maxY, topInset: 0, coverInset: 0, screen: screen)
         }
-        let width = max(expandedWidth, cover + 2 * coverMargin)
-        let height = coverMargin + cover + gap + player
-        let frame = CGRect(x: screen.midX - width / 2, y: top - height, width: width, height: height)
+        let coverTop = pillTop + gap + cover
+        let top = max(coverTop + coverMargin, collapsed.maxY)
+        let bottom = min(pillBottom - shadowMargin, collapsed.minY)
+        let width = max(expandedWidth, cover) + 2 * coverMargin
+        let frame = CGRect(x: screen.midX - width / 2, y: bottom, width: width, height: top - bottom)
         return Layout(
             frame: frame, coverSide: cover, playerHeight: player, playerWidth: playerWidth,
-            expandedPlayerWidth: expandedWidth, topInset: top - collapsedTop, screen: screen)
+            expandedPlayerWidth: expandedWidth, expandedPlayerHeight: expandedPlayerHeight, expandedPlayerTop: pillTop,
+            coverTop: coverTop, topInset: top - collapsed.maxY, coverInset: top - coverTop, screen: screen)
     }
 }

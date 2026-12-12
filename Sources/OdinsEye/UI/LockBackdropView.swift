@@ -5,8 +5,8 @@ import SwiftUI
 /// Фон раскрытой обложки на весь экран: та же обложка, сильно размытая.
 ///
 /// Картинка размывается один раз на смену обложки и дальше стоит неподвижно:
-/// живого размытия и своей анимации на блокировке нет. Сверху и снизу фон
-/// полупрозрачный, чтобы системные часы и поле пароля оставались видны.
+/// живого размытия и своей анимации на блокировке нет. Фон закрывает экран
+/// целиком со своими часами; видна только полоса пароля внизу (Figma 7b).
 struct LockBackdropView: View {
     @ObservedObject var media: MediaController
     @State private var blurred: NSImage?
@@ -30,17 +30,23 @@ struct LockBackdropView: View {
             }
             .overlay(Color.black.opacity(LockScreenPolicy.backdropDim))
             .clipped()
-            .mask(
-                LinearGradient(
-                    stops: [
-                        // Над часами и паролем фон слабый, между ними плотный.
-                        .init(color: .black.opacity(0.4), location: 0),
-                        .init(color: .black.opacity(0.4), location: 0.19),
-                        .init(color: .black, location: 0.32),
-                        .init(color: .black, location: 0.74),
-                        .init(color: .black.opacity(0.4), location: 0.88),
-                    ],
-                    startPoint: .top, endPoint: .bottom))
+            // Свои замок, дата и часы на месте системных (кадр 7b): фон закрывает
+            // весь экран, кроме полосы пароля внизу.
+            .overlay { LockClockView() }
+            .mask {
+                GeometryReader { geo in
+                    let strip = LockScreenPolicy.passwordStrip(on: CGRect(origin: .zero, size: geo.size))
+                    let edge = max(0, 1 - strip / max(geo.size.height, 1))
+                    LinearGradient(
+                        stops: [
+                            .init(color: .black, location: 0),
+                            .init(color: .black, location: edge),
+                            // В полосу пароля фон плавно сходит на нет.
+                            .init(color: .clear, location: min(1, edge + (1 - edge) * 0.55)),
+                        ],
+                        startPoint: .top, endPoint: .bottom)
+                }
+            }
             .ignoresSafeArea()
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { screenWidth = $0 }
             .onAppear { update(media.artwork) }
@@ -63,5 +69,36 @@ struct LockBackdropView: View {
             .cropped(to: input.extent)
         guard let result = CIContext().createCGImage(output, from: input.extent) else { return nil }
         return NSImage(cgImage: result, size: input.extent.size)
+    }
+}
+
+/// Значок замка, дата и часы кадра 7b: замок 18 pt сверху на 22, дата 18
+/// medium 85 %, часы 84 semibold 90 % (отступы по высоте экрана).
+private struct LockClockView: View {
+    var body: some View {
+        GeometryReader { geo in
+            let clock = LockScreenPolicy.clock(on: CGRect(origin: .zero, size: geo.size))
+            TimelineView(.everyMinute) { context in
+                ZStack(alignment: .top) {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .frame(width: 18, height: 18)
+                        .foregroundStyle(.white.opacity(0.85))
+                        .offset(y: clock.lockTop)
+                    Text(LockScreenPolicy.dateText(context.date))
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .offset(y: clock.dateTop)
+                    Text(LockScreenPolicy.timeText(context.date))
+                        .font(.system(size: 84, weight: .semibold))
+                        .tracking(-1.68)
+                        .monospacedDigit()
+                        .foregroundStyle(.white.opacity(0.9))
+                        .offset(y: clock.timeTop)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
+        }
+        .allowsHitTesting(false)
     }
 }

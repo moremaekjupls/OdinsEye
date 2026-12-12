@@ -72,12 +72,15 @@ struct LockControlsView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    /// В выросшем окне: свёрнутый плеер стоит на своём месте под часами, а над
-    /// раскрытой обложкой остаётся поле для её тени.
+    /// В выросшем окне: свёрнутый плеер стоит на своём месте под часами,
+    /// раскрытая обложка там, где её ставит кадр 7b.
     private var topPadding: CGFloat {
         guard cover.roomy, layout.coverSide > 0 else { return 0 }
-        return cover.expanded ? LockScreenPolicy.coverMargin : layout.topInset
+        return cover.expanded ? layout.coverInset : layout.topInset
     }
+
+    /// Раскрытый вид кадра 7b: таблетка 380×140 без маленькой обложки.
+    private var isExpanded: Bool { cover.expanded && layout.coverSide > 0 }
 
     // MARK: - Обложка
 
@@ -95,8 +98,9 @@ struct LockControlsView: View {
         artworkImage
             .frame(width: layout.coverSide, height: layout.coverSide)
             .clipShape(coverShape)
-            .overlay(coverShape.strokeBorder(Color.white.opacity(0.2), lineWidth: 1))
-            .shadow(color: .black.opacity(0.4), radius: 18, y: 10)
+            // Кромка 10 % и тень 45 % / 36 / y16, как в кадре 7b.
+            .overlay(coverShape.strokeBorder(Color.white.opacity(0.1), lineWidth: 1))
+            .shadow(color: .black.opacity(0.45), radius: 18, y: 16)
     }
 
     @ViewBuilder private var artworkImage: some View {
@@ -126,23 +130,99 @@ struct LockControlsView: View {
         // окон тики самого плеера опаздывают.
         TimelineView(.periodic(from: .now, by: 0.5)) { _ in
             let position = media.livePosition()
-            VStack(spacing: 8) {
-                header(position)
-                progress(position)
-                buttons
+            ZStack {
+                if isExpanded {
+                    expandedContent(position)
+                        .transition(.glassContent(reduceMotion: reduceMotion))
+                } else {
+                    VStack(spacing: 8) {
+                        header(position)
+                        progress(position)
+                        buttons
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 14)
+                    .padding(.bottom, 8)
+                    .transition(.glassContent(reduceMotion: reduceMotion))
+                }
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 14)
-            .padding(.bottom, 8)
             .frame(maxWidth: .infinity)
-            .frame(height: layout.playerHeight)
+            .frame(height: layout.playerHeight(expanded: cover.expanded))
             .glassLegible(config.glass && GlassSupport.available)
             .background(lockSurface(pill))
             .foregroundStyle(.white)
-            // Без тени: окно таблетки ровно по её ширине, и тень обрезалась
-            // его краем в бледную прямоугольную кайму, заметную на светлых
-            // обоях. Край таблетке даёт системное стекло.
+            // Тень только у раскрытой: её окно с полями. У свёрнутой окно ровно
+            // по таблетке, и тень обрезалась бы в бледную рамку.
+            .shadow(color: .black.opacity(isExpanded ? 0.18 : 0), radius: 15, y: 10)
         }
+    }
+
+    // MARK: - Раскрытая таблетка, кадр 7b
+
+    /// Название и исполнитель слева, волна справа; ход с оставшимся временем;
+    /// назад, пауза в круглой подложке, вперёд. Поля 18 / 20 / 14, зазор 10.
+    private func expandedContent(_ position: TimeInterval) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(media.track?.title ?? "")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.92))
+                    Text(subtitle(position))
+                        .font(.system(size: 12))
+                        .foregroundStyle(.white.opacity(0.6))
+                }
+                .lineLimit(1)
+                .id(media.track?.key)
+                .transition(.glassContent(reduceMotion: reduceMotion))
+                .animation(Theme.artworkAnimation, value: media.track?.key)
+                Spacer(minLength: 0)
+                IslandWave(isPlaying: media.isPlaying, color: .white.opacity(0.92))
+            }
+            expandedScrubber(position)
+            HStack(spacing: 28) {
+                Button { tapLog.notice("tap: previous"); media.previous() } label: {
+                    Image(systemName: "backward.fill").font(.system(size: 15)).frame(width: 30, height: 30)
+                }
+                .disabled(!media.canSkip)
+                .opacity(media.canSkip ? 1 : 0.35)
+                Button { tapLog.notice("tap: playpause"); media.togglePlayPause() } label: {
+                    Image(systemName: media.isPlaying ? "pause.fill" : "play.fill")
+                        .font(.system(size: 19))
+                        .contentTransition(.symbolEffect(.replace.downUp, options: .speed(2)))
+                        .frame(width: 40, height: 40)
+                        .background(Circle().fill(.white.opacity(0.14)))
+                }
+                Button { tapLog.notice("tap: next"); media.next() } label: {
+                    Image(systemName: "forward.fill").font(.system(size: 15)).frame(width: 30, height: 30)
+                }
+                .disabled(!media.canSkip)
+                .opacity(media.canSkip ? 1 : 0.35)
+            }
+            .buttonStyle(PressScaleStyle(scale: 0.92))
+            .frame(maxWidth: .infinity)
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 18)
+        .padding(.bottom, 14)
+    }
+
+    private func expandedScrubber(_ position: TimeInterval) -> some View {
+        let fraction = media.duration > 0 ? min(max(position / media.duration, 0), 1) : 0
+        return HStack(spacing: 10) {
+            Text(formatTime(position)).frame(width: 36, alignment: .leading)
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.white.opacity(0.08))
+                    Capsule().fill(.white.opacity(0.9)).frame(width: geo.size.width * fraction)
+                }
+            }
+            .frame(height: 4)
+            Text("−" + formatTime(max(media.duration - position, 0))).frame(width: 36, alignment: .trailing)
+        }
+        .font(.system(size: 10, weight: .medium).monospacedDigit())
+        .foregroundStyle(.white.opacity(0.38))
+        .frame(height: 14)
     }
 
     private func header(_ position: TimeInterval) -> some View {

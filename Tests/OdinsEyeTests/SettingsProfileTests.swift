@@ -13,7 +13,7 @@ import Testing
     @Test func handEditedValuesAreClamped() throws {
         let json = #"{"glassTint":5,"openDelay":-3,"songColorStrength":0}"#.data(using: .utf8)!
         let s = try JSONDecoder().decode(SettingsSnapshot.self, from: json)
-        #expect(s.glassTint == 0.9 && s.openDelay == 0 && s.songColorStrength == 0.1)
+        #expect(s.glassTint == 0.3 && s.openDelay == 0 && s.songColorStrength == 0.1)
     }
 
     @Test func roundTripKeepsEverything() throws {

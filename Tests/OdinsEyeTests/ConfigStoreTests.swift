@@ -68,47 +68,62 @@ struct ConfigStoreTests {
     @Test func resetRestoresBothTints() throws {
         let store = ConfigStore(file: try Self.tempFile())
         store.glassTint = 0.1
-        store.lockGlassTint = 0.8
+        store.lockGlassTint = 0.25
         store.applyLook(SettingsProfile.builtIn[0].settings)
-        #expect(abs(store.glassTint - 0.16) < 0.001 && abs(store.lockGlassTint - 0.12) < 0.001)
+        #expect(store.glassTint == 0 && store.lockGlassTint == 0)
     }
 
-    /// Стекло A (Figma 7:382, выбрано 12.12): свежая установка даёт чёрный 16 %
-    /// на панели и 12 % на таблетке блокировки.
-    @Test func freshInstallHasGlassA() throws {
+    /// Два вида (выбрано Дамиром 12.12, «по умолчанию чёрный»): свежая
+    /// установка чёрная, затемнение стекла 0.
+    @Test func freshInstallIsBlack() throws {
         let fresh = ConfigStore(file: try Self.tempFile())
-        #expect(abs(fresh.glassTint - 0.16) < 0.001)
-        #expect(abs(fresh.lockGlassTint - 0.12) < 0.001)
-        #expect(fresh.glass)
+        #expect(!fresh.glass)
+        #expect(fresh.glassTint == 0 && fresh.lockGlassTint == 0)
     }
 
-    /// Файл прошлой версии с её затемнением переводится на стекло A один раз
-    /// при первом запуске, и это пишется на диск.
-    @Test func oldTintMovesToGlassAOnce() throws {
-        let file = try Self.tempFile()
-        try Data(#"{"glassTint":0.6,"lockGlassTint":0.3,"sounds":false}"#.utf8).write(to: file)
-        let store = ConfigStore(file: file)
-        #expect(abs(store.glassTint - 0.16) < 0.001 && abs(store.lockGlassTint - 0.12) < 0.001)
-        #expect(store.sounds == false)
-        let reread = ConfigStore(file: file)
-        #expect(abs(reread.glassTint - 0.16) < 0.001 && abs(reread.lockGlassTint - 0.12) < 0.001)
+    /// Прошлые версии, включая стекло A (glassStyle 1), один раз переводятся
+    /// на чёрный, и это пишется на диск. Остальные настройки не трогаются.
+    @Test func earlierLooksMoveToBlackOnce() throws {
+        for old in [
+            #"{"glass":true,"glassTint":0.16,"lockGlassTint":0.12,"glassStyle":1,"sounds":false}"#,
+            #"{"glass":true,"glassTint":0.6,"lockGlassTint":0.3,"sounds":false}"#,
+        ] {
+            let file = try Self.tempFile()
+            try Data(old.utf8).write(to: file)
+            let store = ConfigStore(file: file)
+            #expect(!store.glass && store.glassTint == 0 && store.lockGlassTint == 0)
+            #expect(store.sounds == false)
+            let reread = ConfigStore(file: file)
+            #expect(!reread.glass && reread.glassTint == 0)
+        }
     }
 
-    /// Ползунок после перевода работает как раньше: следующий запуск не
-    /// возвращает 16 / 12 поверх того, что человек выставил сам.
-    @Test func glassAMoveDoesNotOverrideLaterChoice() throws {
+    /// После перевода выбор человека не перетирается: включил стекло и 20 %,
+    /// следующий запуск это сохраняет.
+    @Test func moveToBlackDoesNotOverrideLaterChoice() throws {
         let file = try Self.tempFile()
-        try Data(#"{"glassTint":0.6,"lockGlassTint":0.3}"#.utf8).write(to: file)
+        try Data(#"{"glass":true,"glassTint":0.16,"glassStyle":1}"#.utf8).write(to: file)
         let first = ConfigStore(file: file)
-        first.glassTint = 0.7
-        first.lockGlassTint = 0.5
+        first.glass = true
+        first.glassTint = 0.2
+        first.lockGlassTint = 0.1
         let next = ConfigStore(file: file)
-        #expect(abs(next.glassTint - 0.7) < 0.001 && abs(next.lockGlassTint - 0.5) < 0.001)
+        #expect(next.glass && abs(next.glassTint - 0.2) < 0.001 && abs(next.lockGlassTint - 0.1) < 0.001)
     }
 
-    /// Профиль «Стекло» тоже на стекле A.
-    @Test func glassProfileUsesGlassA() {
-        let glass = SettingsProfile.builtIn.first { $0.id == SettingsProfile.builtInPrefix + "glass" }
-        #expect(glass.map { abs($0.settings.glassTint - 0.16) < 0.001 } ?? false)
+    /// Ползунок стекла 0–30 %.
+    @Test func glassTintIsCappedAtThirtyPercent() throws {
+        let store = ConfigStore(file: try Self.tempFile())
+        store.glassTint = 0.8
+        store.lockGlassTint = 0.5
+        #expect(abs(store.glassTint - 0.3) < 0.001 && abs(store.lockGlassTint - 0.3) < 0.001)
+    }
+
+    /// «Обычный» чёрный, «Стекло» — прозрачное стекло без затемнения.
+    @Test func profilesFollowTheTwoLooks() {
+        let normal = SettingsProfile.builtIn[0].settings
+        #expect(!normal.glass)
+        let glass = SettingsProfile.builtIn.first { $0.id == SettingsProfile.builtInPrefix + "glass" }?.settings
+        #expect(glass?.glass == true && glass?.glassTint == 0 && glass?.lockGlassTint == 0)
     }
 }

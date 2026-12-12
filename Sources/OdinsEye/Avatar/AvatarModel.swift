@@ -19,6 +19,8 @@ final class AvatarModel: ObservableObject {
     /// Есть ли вообще за кем следить и можно ли показывать: без сессий «ухо» пустое.
     @Published private(set) var isPresent = false
     private var hasSessions = false
+    /// Ушки у выреза заняты музыкой: Peeky уходит и возвращается после.
+    @Published private(set) var isYielding = false
     /// Основная панель раскрыта и закрывает собой «ухо».
     @Published private(set) var isCovered = false
     /// Состояния первых четырёх сессий: точки в правом «ухе».
@@ -78,8 +80,14 @@ final class AvatarModel: ObservableObject {
         refreshPresent()
     }
 
+    func setYielding(_ yielding: Bool) {
+        guard yielding != isYielding else { return }
+        isYielding = yielding
+        refreshPresent()
+    }
+
     private func refreshPresent() {
-        let next = hasSessions && isEnabled
+        let next = hasSessions && isEnabled && !isYielding
         if next != isPresent { isPresent = next }
     }
 

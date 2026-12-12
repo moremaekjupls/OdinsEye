@@ -5,6 +5,8 @@ struct NotchContentView: View {
     /// This screen's share of the panel. Everything the pointer decides is
     /// here; everything shown is in `vm`, the same on every display.
     @ObservedObject var panel: PanelState
+    /// Ушки при музыке: свёрнутая чёлка зависит от них.
+    @ObservedObject var ears: MusicEars
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isOpen: Bool { panel.isActive }
@@ -37,6 +39,7 @@ struct NotchContentView: View {
                 topRadius: topRadius,
                 bottomRadius: isOpen ? Theme.openBottomRadius : Theme.collapsedBottomRadius,
                 paints: paintsShape,
+                glass: isOpen,
                 tintsWithSong: vm.tab == .media || isIsland,
                 media: vm.media
             )
@@ -60,6 +63,7 @@ struct NotchContentView: View {
         .animation(isOpen ? Theme.openAnimation : Theme.closeAnimation, value: isOpen)
         // Остров перетекает в панель той же пружиной открытия.
         .animation(Theme.openAnimation, value: panel.expanded)
+        .animation(Theme.ears, value: ears.isShown)
         .animation(Theme.paneAnimation, value: vm.tab)
     }
 
@@ -74,9 +78,19 @@ struct NotchContentView: View {
     private var header: some View {
         // Названия вкладки здесь нет: оно повторяло выбранный значок в колонке.
         HStack(spacing: 0) {
+            if !isOpen, ears.isShown {
+                EarCover(media: vm.media)
+                    .frame(width: MusicEarsPolicy.earWidth)
+                    .transition(.glassContent(reduceMotion: reduceMotion))
+            }
             Spacer(minLength: 0)
             Color.clear.frame(width: panel.geometry.notchSize.width, height: 1)
             Spacer(minLength: 0)
+            if !isOpen, ears.isShown {
+                EarWave(media: vm.media)
+                    .frame(width: MusicEarsPolicy.earWidth)
+                    .transition(.glassContent(reduceMotion: reduceMotion))
+            }
             if isOpen, !isIsland {
                 trailing
                     .padding(.trailing, 16)
@@ -189,6 +203,8 @@ private struct PanelBackground: View {
     let topRadius: CGFloat
     let bottomRadius: CGFloat
     let paints: Bool
+    /// Стекло только у открытой чёлки; ушки у выреза чёрные, как сам вырез.
+    var glass = true
     let tintsWithSong: Bool
     @ObservedObject var media: MediaController
     @ObservedObject private var config = ConfigStore.shared
@@ -202,7 +218,7 @@ private struct PanelBackground: View {
         let shape = NotchShape(topRadius: topRadius, bottomRadius: bottomRadius)
         let base = Color.black.mix(with: songColor ?? .black, by: songColor == nil ? 0 : config.songColorStrength)
         Group {
-            if paints, config.glass {
+            if paints, glass, config.glass {
                 // Общее стекло с тёмным оттенком: текст панели белый и должен
                 // читаться на любых обоях, а кромка и размытие те же, что везде.
                 GlassSurface(shape: shape, color: base, tint: config.glassTint)
@@ -212,6 +228,34 @@ private struct PanelBackground: View {
         }
         .shadow(color: .black.opacity(paints ? 0.5 : 0), radius: 18, y: 8)
         .animation(Theme.artworkAnimation, value: songColor)
+    }
+}
+
+/// Маленькая обложка в левом ушке: 20 pt, радиус 5.
+private struct EarCover: View {
+    @ObservedObject var media: MediaController
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 5, style: .continuous)
+        ZStack {
+            if let image = media.artwork {
+                Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
+            } else {
+                Theme.surface
+            }
+        }
+        .frame(width: 20, height: 20)
+        .clipShape(shape)
+        .animation(Theme.artworkAnimation, value: media.artwork)
+    }
+}
+
+/// Волна в правом ушке, в цвете обложки. На паузе опадает.
+private struct EarWave: View {
+    @ObservedObject var media: MediaController
+
+    var body: some View {
+        IslandWave(isPlaying: media.isPlaying, color: media.accent.map { Color(nsColor: $0) } ?? Theme.primary)
     }
 }
 

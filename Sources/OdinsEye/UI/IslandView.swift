@@ -139,11 +139,34 @@ struct IslandView: View {
                     .opacity(media.canSkip ? 1 : 0.35)
             }
             HStack {
+                // Шеврон слева, зеркально выводу звука справа: подсказка, что
+                // остров раскрывается. Главный путь всё равно клик по острову.
+                ChevronButton(action: expand)
                 Spacer()
                 OutputRouteButton()
             }
         }
         .frame(height: 40)
+    }
+}
+
+/// Раскрыть остров до панели: значок 12 pt в зоне нажатия 28 pt, как у вывода звука.
+private struct ChevronButton: View {
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "chevron.down")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(hovering ? Theme.secondary : Theme.tertiary)
+                .frame(width: 28, height: 28)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(localized("Expand"))
+        .accessibilityLabel(localized("Expand"))
     }
 }
 

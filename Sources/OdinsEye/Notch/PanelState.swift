@@ -53,7 +53,10 @@ final class PanelState: ObservableObject {
     }
 
     /// Size of the visible body for the current state.
-    var bodySize: CGSize { isActive ? openBodySize : geometry.collapsedSize }
+    /// Свёрнутая чёлка шире выреза, пока у неё ушки с музыкой.
+    var bodySize: CGSize {
+        isActive ? openBodySize : MusicEarsPolicy.collapsedSize(notch: geometry.collapsedSize, ears: vm.ears.isShown)
+    }
 
     /// Hover and click both land here. A tab that types takes the keyboard
     /// either way: showing a field one cannot type into is worse than briefly

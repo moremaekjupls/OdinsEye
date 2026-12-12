@@ -203,6 +203,8 @@ final class NotchViewModel: ObservableObject {
     let agents: AgentSessionStore
     /// Аватар, который следит за сессиями; рисует его `AvatarPanel`.
     let avatar: AvatarModel
+    /// Обложка и волна у выреза, пока играет музыка.
+    let ears: MusicEars
     /// Текст песни в «Музыке»; в сеть ходит, только пока панель открыта на ней.
     let lyrics: LyricsStore
     /// "Не спать": holds a power assertion while on. Lives here because the
@@ -228,7 +230,9 @@ final class NotchViewModel: ObservableObject {
         self.snippets = SnippetStore()
         let agents = AgentSessionStore()
         self.agents = agents
-        self.avatar = AvatarModel(store: agents)
+        let avatar = AvatarModel(store: agents)
+        self.avatar = avatar
+        self.ears = MusicEars(media: media, agents: agents, avatar: avatar)
         self.lockScreen = LockScreenPlayer(
             media: media, lyrics: lyrics,
             screen: { NotchGeometry.notched()?.screen ?? NSScreen.main })

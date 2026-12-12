@@ -101,7 +101,7 @@ final class NotchScreenPanel {
         let root = NotchRootView(frame: CGRect(origin: .zero, size: geometry.windowSize))
         root.autoresizingMask = [.width, .height]
 
-        let hosting = NSHostingView(rootView: NotchContentView(vm: vm, panel: state))
+        let hosting = NSHostingView(rootView: NotchContentView(vm: vm, panel: state, ears: vm.ears))
         hosting.frame = root.bounds
         hosting.autoresizingMask = [.width, .height]
         if #available(macOS 14.0, *) {
@@ -174,12 +174,20 @@ final class NotchScreenPanel {
             guard entered else { return }
             self?.vm.avatar.greet()
         }
-        vm.avatar.$isPresent
-            .removeDuplicates()
-            .sink { [weak self] present in
+        // Ушки у выреза: музыкальные (36 pt) или Peeky (48 pt). Постоявший на
+        // них курсор раскрывает чёлку.
+        Publishers.CombineLatest(vm.avatar.$isPresent, vm.ears.$isShown)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _, _ in
                 MainActor.assumeIsolated {
                     guard let self else { return }
-                    self.pointer.earRect = present ? self.geometry.earRect(earWidth: AvatarPanel.Layout.earWidth) : .zero
+                    if self.vm.ears.isShown {
+                        self.pointer.earRect = self.geometry.earRect(earWidth: MusicEarsPolicy.earWidth)
+                    } else if self.vm.avatar.isPresent {
+                        self.pointer.earRect = self.geometry.earRect(earWidth: AvatarPanel.Layout.earWidth)
+                    } else {
+                        self.pointer.earRect = .zero
+                    }
                 }
             }
             .store(in: &cancellables)

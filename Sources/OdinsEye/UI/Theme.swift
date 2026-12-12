@@ -30,6 +30,8 @@ enum Theme {
     /// Обложка на блокировке растёт из маленькой и обратно (Figma 7b): медленнее
     /// панели, потому что едет далеко, и без отскока.
     static let lockCover = Animation.spring(response: 0.45, dampingFraction: 1)
+    /// Ушки с музыкой раздвигаются и складываются у выреза (Figma кадр 2).
+    static let ears = Animation.spring(response: 0.3, dampingFraction: 1)
     /// Фон раскрытой обложки при смене трека.
     static let lockBackdropSwap = Animation.easeInOut(duration: 0.4)
 

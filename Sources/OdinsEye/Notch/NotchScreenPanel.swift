@@ -83,7 +83,8 @@ final class NotchScreenPanel {
     /// Collapsing also puts hover tracking back in step: nothing moved the
     /// mouse, so nothing else would have.
     func activeSpaceChanged() {
-        guard state.isOpen else { return }
+        // В E2E чёлку держит сценарий: человек мог переключить стол.
+        guard state.isOpen, !previewHold else { return }
         // What was typed is kept — only the panel closes.
         setOpen(false)
         pointer.setInside(false)
@@ -368,6 +369,9 @@ final class NotchScreenPanel {
             return
         }
         guard state.isOpen != open else { return }
+        // E2E и предпросмотр: кто закрыл чёлку посреди сценария (редкая
+        // нестабильность проверки острова, 12.12, не воспроизвелась).
+        if previewHold, !open { NSLog("OdinsEye e2e: notch closed by \(event): \(Thread.callStackSymbols.dropFirst().prefix(3).joined(separator: " | "))") }
         if open {
             let level = IslandPolicy.next(
                 from: .closed, event: event, hasTrack: vm.media.track != nil, pinned: vm.isPinned)

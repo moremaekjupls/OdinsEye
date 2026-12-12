@@ -8,7 +8,7 @@ import Testing
 @MainActor
 struct AvatarTests {
     /// Настоящие позы из репозитория, а не заглушки.
-    private static let poses: [PeekyMood: PeekyPose] = {
+    static let poses: [PeekyMood: PeekyPose] = {
         let folder = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Resources/peeky", isDirectory: true)

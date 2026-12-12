@@ -20,9 +20,16 @@ enum Theme {
     // Содержимое стекла (references/liquid-glass.md в скилле apple-design):
     // новое проявляется из размытия чуть позже самой поверхности, старое гаснет
     // раньше неё, так два состояния не лежат друг на друге.
+    // Быстрый темп набора liquid-glass: вся смена 250 мс вместе с задержкой.
     static let revealBlur: CGFloat = 6
-    static let revealIn = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.22).delay(0.07)
-    static let revealOut = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.1)
+    static let revealDelay: Double = 0.07
+    static let revealDuration: Double = 0.18
+    static let revealOutDuration: Double = 0.1
+    static let revealIn = Animation.timingCurve(0.23, 1, 0.32, 1, duration: revealDuration).delay(revealDelay)
+    static let revealOut = Animation.timingCurve(0.23, 1, 0.32, 1, duration: revealOutDuration)
+    /// «Уменьшить движение»: вместо размытия и пружин короткое затухание.
+    static let reducedFade: Double = 0.15
+    static let reducedIn = Animation.easeOut(duration: reducedFade)
     /// Press feedback: on the way down, so the control answers before release.
     static let press = Animation.easeOut(duration: 0.1)
     /// Switches settle without bouncing, like NSSwitch.
@@ -91,7 +98,8 @@ extension AnyTransition {
         let hidden = SoftFocus(radius: reduceMotion ? 0 : Theme.revealBlur, opacity: 0)
         let shown = SoftFocus(radius: 0, opacity: 1)
         return .asymmetric(
-            insertion: .modifier(active: hidden, identity: shown).animation(Theme.revealIn),
+            insertion: .modifier(active: hidden, identity: shown)
+                .animation(reduceMotion ? Theme.reducedIn : Theme.revealIn),
             removal: .opacity.animation(Theme.revealOut))
     }
 }

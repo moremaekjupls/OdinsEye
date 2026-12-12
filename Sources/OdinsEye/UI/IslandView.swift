@@ -128,6 +128,9 @@ struct IslandView: View {
                     .buttonStyle(NotchButtonStyle(size: 30))
                     .disabled(!media.canSkip)
                     .opacity(media.canSkip ? 1 : 0.35)
+                    // Выключенная кнопка не должна пропускать клик в остров.
+                    .contentShape(Circle())
+                    .onTapGesture {}
                 Button { media.togglePlayPause() } label: {
                     Image(systemName: media.isPlaying ? "pause.fill" : "play.fill")
                         .contentTransition(.symbolEffect(.replace))
@@ -137,6 +140,9 @@ struct IslandView: View {
                     .buttonStyle(NotchButtonStyle(size: 30))
                     .disabled(!media.canSkip)
                     .opacity(media.canSkip ? 1 : 0.35)
+                    // Выключенная кнопка не должна пропускать клик в остров.
+                    .contentShape(Circle())
+                    .onTapGesture {}
             }
             HStack {
                 // Шеврон слева, зеркально выводу звука справа: подсказка, что

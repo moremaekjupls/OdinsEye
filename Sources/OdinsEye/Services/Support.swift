@@ -23,6 +23,11 @@ enum Support {
             // Тесты без `Scripts/test.sh`: настоящую папку всё равно не трогаем.
             url = fm.temporaryDirectory.appendingPathComponent(
                 "odinseye-test-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true)
+            atexit {
+                try? FileManager.default.removeItem(
+                    at: FileManager.default.temporaryDirectory.appendingPathComponent(
+                        "odinseye-test-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true))
+            }
         } else {
             url = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
                 .appendingPathComponent("OdinsEye", isDirectory: true)

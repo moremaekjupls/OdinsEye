@@ -20,8 +20,10 @@ enum LiquidDrop {
 
     /// Отпустили достаточно близко, чтобы это считалось нажатием. Дрожание
     /// трекпада нажатие не съедает.
-    static func releases(_ translation: CGSize, size: CGFloat) -> Bool {
-        hypot(translation.width, translation.height) <= size / 2 + 8
+    /// `point` в координатах самой кнопки: считается от её центра, а не от
+    /// точки нажатия.
+    static func releases(at point: CGPoint, size: CGFloat) -> Bool {
+        hypot(point.x - size / 2, point.y - size / 2) <= size / 2 + 8
     }
 
     /// Вытягивается вдоль тяги и худеет поперёк.
@@ -89,10 +91,13 @@ struct LiquidButtonStyle: PrimitiveButtonStyle {
             .frame(width: size, height: size)
             .scaleEffect(x: stretch.width, y: stretch.height)
             .offset(pull)
+            // Неподвижная рамка: жест и зона нажатия не ездят вместе с каплей.
+            .frame(width: size, height: size)
             .contentShape(Circle())
             .onHover { hovering = $0 }
             .animation(Theme.contentAnimation, value: lit)
             .onDisappear { hovering = false }
+            .accessibilityAddTraits(.isButton)
             .accessibilityAction { configuration.trigger() }
             .gesture(
                 DragGesture(minimumDistance: 0)
@@ -101,7 +106,7 @@ struct LiquidButtonStyle: PrimitiveButtonStyle {
                         drag = value.translation
                     }
                     .onEnded { value in
-                        if isEnabled, LiquidDrop.releases(value.translation, size: size) { configuration.trigger() }
+                        if isEnabled, LiquidDrop.releases(at: value.location, size: size) { configuration.trigger() }
                     })
         }
     }

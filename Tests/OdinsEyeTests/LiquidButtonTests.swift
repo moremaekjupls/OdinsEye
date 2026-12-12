@@ -28,7 +28,9 @@ import Testing
     }
 
     @Test func aShakyClickStillCounts() {
-        #expect(LiquidDrop.releases(CGSize(width: 3, height: 1), size: 40))
-        #expect(!LiquidDrop.releases(CGSize(width: 60, height: 0), size: 40))
+        #expect(LiquidDrop.releases(at: CGPoint(x: 23, y: 21), size: 40))
+        #expect(!LiquidDrop.releases(at: CGPoint(x: 80, y: 20), size: 40))
+        // Нажали у края, отпустили в зазоре за кнопкой: это уже мимо.
+        #expect(!LiquidDrop.releases(at: CGPoint(x: 49, y: 15), size: 30))
     }
 }

@@ -65,7 +65,7 @@ enum E2E {
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         window.contentView = NSHostingView(
             rootView: Button { hits.button += 1 } label: { Image(systemName: "play.fill") }
-                .buttonStyle(LiquidButtonStyle(size: 40))
+                .buttonStyle(NotchButtonStyle(size: 40, prominent: true))
                 .frame(width: 120, height: 120)
                 .contentShape(Rectangle())
                 .onTapGesture { hits.parent += 1 })
@@ -86,6 +86,22 @@ enum E2E {
         await sleep(0.3)
         check("click with drift presses once", hits.button == 1, "\(hits.button)")
         check("parent tap stays silent", hits.parent == 0, "\(hits.parent)")
+
+        // Отпустили в 40 pt от кнопки: это отмена, а не нажатие.
+        let away: [(NSEvent.EventType, CGPoint)] = [
+            (.leftMouseDown, CGPoint(x: 60, y: 60)), (.leftMouseDragged, CGPoint(x: 100, y: 60)),
+            (.leftMouseUp, CGPoint(x: 100, y: 60)),
+        ]
+        for (type, point) in away {
+            if let event = NSEvent.mouseEvent(
+                with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) {
+                window.sendEvent(event)
+            }
+            await sleep(0.08)
+        }
+        await sleep(0.3)
+        check("release far away presses nothing", hits.button == 1, "\(hits.button)")
         window.orderOut(nil)
     }
 

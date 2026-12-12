@@ -93,14 +93,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             cup?.isTemplate = true
             return cup
         }
-        if let icon = NSApp.applicationIconImage?.copy() as? NSImage {
-            icon.size = NSSize(width: 18, height: 18)
-            icon.isTemplate = false
-            return icon
-        }
-        let eye = NSImage(systemSymbolName: "eye", accessibilityDescription: "Odin's Eye")
-        eye?.isTemplate = true
-        return eye
+        // Одноцветный робот-шаблон: цветная иконка приложения выбивалась из
+        // строки меню.
+        return MenuBarIcon.robot()
     }
 
     private func showKeepAwake(_ active: Bool) {

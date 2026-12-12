@@ -57,7 +57,15 @@ final class NotchScreenPanel {
     func expandIsland() { expand() }
 
     /// E2E и предпросмотр: настоящий курсор где-то в стороне и закрыл бы чёлку.
-    func stopPointerForPreview() { pointer.stop() }
+    func stopPointerForPreview() {
+        pointer.stop()
+        previewHold = true
+    }
+
+    /// Предпросмотр и E2E: чёлку держит сценарий, а не настоящий курсор. Без
+    /// этого потеря фокуса (человек кликнул в другое окно, пока идёт E2E)
+    /// сворачивала её по настоящему положению мыши посреди проверки.
+    private var previewHold = false
 
     func toggle() {
         setOpen(!state.isOpen)
@@ -449,7 +457,7 @@ final class NotchScreenPanel {
 
     private func scheduleCollapseIfPointerAway() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
-            guard let self else { return }
+            guard let self, !previewHold else { return }
             // Resync either way. A pointer that is still on the panel has to be
             // recorded as inside, or hover tracking stays convinced it left and
             // the panel hangs open until the notch is touched again.

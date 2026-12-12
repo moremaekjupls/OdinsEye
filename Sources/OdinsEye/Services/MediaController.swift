@@ -185,15 +185,18 @@ final class MediaController: ObservableObject {
 
     /// Ставит подставной трек (снимки E2E, где ничего не играет). Только на
     /// временных данных, как и весь E2E.
-    func stageForE2E(title: String, artist: String, artwork: NSImage, duration: TimeInterval, position: TimeInterval) {
+    func stageForE2E(
+        title: String, artist: String, artwork: NSImage, duration: TimeInterval, position: TimeInterval,
+        playing: Bool = false
+    ) {
         guard ProcessInfo.processInfo.environment["ODINSEYE_SUPPORT_DIR"] != nil else { return }
         staged = true
         track = Track(title: title, artist: artist, album: "", key: "e2e|\(title)")
         self.artwork = artwork
         self.duration = duration
         self.position = position
-        anchor = nil
-        isPlaying = false
+        anchor = playing ? (position, Date()) : nil
+        isPlaying = playing
         canSkip = true
     }
 

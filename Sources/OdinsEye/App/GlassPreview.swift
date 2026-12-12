@@ -11,7 +11,7 @@ enum GlassPreview {
     static func run(controller: NotchController, style: String) {
         guard ProcessInfo.processInfo.environment["ODINSEYE_SUPPORT_DIR"] != nil,
               let vm = controller.viewModel, let screen = NotchGeometry.notched()?.screen ?? NSScreen.main else { return }
-        // «light», «dark», «dark-island», «light-island», «dark-panel».
+        // «light», «dark», «dark-island», «light-island», «dark-panel», «dark-ears».
         let light = style.hasPrefix("light")
         let mode = style.split(separator: "-").dropFirst().first.map(String.init)
 
@@ -33,9 +33,13 @@ enum GlassPreview {
             MainActor.assumeIsolated {
                 // После запуска плеера: его первый отчёт иначе стирает подставной трек.
                 vm.media.stageForE2E(
-                    title: "Night Drive", artist: "Kira Sato", artwork: E2E.sampleArtwork(), duration: 211, position: 84)
+                    title: "Night Drive", artist: "Kira Sato", artwork: E2E.sampleArtwork(), duration: 211, position: 84,
+                    playing: mode == "ears")
                 vm.tab = .media
                 switch mode {
+                case "ears":
+                    // Свёрнутая чёлка с ушками: ничего не открываем.
+                    controller.screenPanel?.stopPointerForPreview()
                 case "island":
                     controller.screenPanel?.stopPointerForPreview()
                     controller.screenPanel?.open(by: .hover)

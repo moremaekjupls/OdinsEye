@@ -83,6 +83,17 @@ enum E2E {
         screen.close()
         await sleep(0.8)
         check("leaving closes", state.level == .closed)
+
+        // Ушки: играет музыка, чёлка свёрнута — по 36 pt с каждой стороны.
+        vm.media.stageForE2E(
+            title: "Night Drive", artist: "Kira Sato", artwork: sampleArtwork(), duration: 211, position: 84,
+            playing: true)
+        await sleep(0.6)
+        check("ears show while playing", vm.ears.isShown)
+        check("closed notch widens by 2x36",
+              abs(state.bodySize.width - (screen.geometry.notchSize.width + 2 * MusicEarsPolicy.earWidth)) < 0.5,
+              "\(state.bodySize)")
+        check("Peeky yields to the ears", vm.avatar.isYielding && !vm.avatar.isPresent)
         vm.media.clearStageForE2E()
         screen.open(by: .hover)
         await sleep(0.6)

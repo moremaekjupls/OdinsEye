@@ -24,6 +24,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             E2E.run(vm: vm, reportPath: CommandLine.arguments[i + 1])
         }
         if CommandLine.arguments.contains("--lock-preview") { controller?.viewModel?.lockScreen.showPreview() }
+        if let i = CommandLine.arguments.firstIndex(of: "--glass-preview"), i + 1 < CommandLine.arguments.count,
+           let controller {
+            GlassPreview.run(controller: controller, style: CommandLine.arguments[i + 1])
+        }
         // The icon turns into a cup while "Не спать" is on, whoever turned it
         // on, so the mode is visible without opening anything.
         controller?.keepAwake?.$isActive

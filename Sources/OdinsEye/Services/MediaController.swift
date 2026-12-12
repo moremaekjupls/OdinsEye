@@ -309,7 +309,7 @@ final class MediaController: ObservableObject {
 
     private func refreshFromPlayers() {
         PlayerBridge.currentState { [weak self] state in
-            guard let self else { return }
+            guard let self, !self.staged else { return }
             guard let state else { return self.clear() }
 
             self.activeApp = state.app

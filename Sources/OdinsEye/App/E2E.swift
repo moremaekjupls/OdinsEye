@@ -83,7 +83,7 @@ enum E2E {
     }
 
     /// Обложка-заглушка: ночной город из градиента и огней, без чужих картинок.
-    private static func sampleArtwork() -> NSImage {
+    static func sampleArtwork() -> NSImage {
         let side: CGFloat = 600
         let image = NSImage(size: CGSize(width: side, height: side))
         image.lockFocus()

@@ -9,6 +9,8 @@ import SwiftUI
 /// целиком со своими часами; видна только полоса пароля внизу (Figma 7b).
 struct LockBackdropView: View {
     @ObservedObject var media: MediaController
+    /// Касание фона мимо обложки сворачивает её и возвращает системный экран.
+    var onTap: () -> Void = {}
     @State private var blurred: NSImage?
     /// Меняется с каждой новой картинкой: старая и новая сменяются кроссфейдом.
     @State private var generation = 0
@@ -33,20 +35,21 @@ struct LockBackdropView: View {
             // Свои замок, дата и часы на месте системных (кадр 7b): фон закрывает
             // весь экран, кроме полосы пароля внизу.
             .overlay { LockClockView() }
-            .mask {
+            // Фон до самого низа (кадр 7b), внизу своя подпись вместо
+            // системного поля пароля.
+            .overlay(alignment: .bottom) {
                 GeometryReader { geo in
-                    let strip = LockScreenPolicy.passwordStrip(on: CGRect(origin: .zero, size: geo.size))
-                    let edge = max(0, 1 - strip / max(geo.size.height, 1))
-                    LinearGradient(
-                        stops: [
-                            .init(color: .black, location: 0),
-                            .init(color: .black, location: edge),
-                            // В полосу пароля фон плавно сходит на нет.
-                            .init(color: .clear, location: min(1, edge + (1 - edge) * 0.55)),
-                        ],
-                        startPoint: .top, endPoint: .bottom)
+                    let screen = CGRect(origin: .zero, size: geo.size)
+                    let k = LockScreenPolicy.frameScale(on: screen)
+                    Text(LocalizedStringKey(LockScreenPolicy.passwordHintKey))
+                        .font(.system(size: 12 * k, weight: .regular))
+                        .foregroundStyle(.white.opacity(0.6))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                        .padding(.bottom, LockScreenPolicy.passwordHintBottom(on: screen))
                 }
             }
+            .contentShape(Rectangle())
+            .onTapGesture { onTap() }
             .ignoresSafeArea()
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { screenWidth = $0 }
             .onAppear { update(media.artwork) }
@@ -85,15 +88,15 @@ private struct LockClockView: View {
                         .frame(width: 18 * clock.scale, height: 18 * clock.scale)
                         .foregroundStyle(.white.opacity(0.85))
                         .offset(y: clock.lockTop)
-                    Text(LockScreenPolicy.dateText(context.date))
-                        .font(.system(size: 18 * clock.scale, weight: .medium))
+                    Text(LockScreenPolicy.dateText(context.date, locale: LockScreenPolicy.clockLocale()))
+                        .font(.system(size: 18 * clock.scale, weight: .regular))
                         .foregroundStyle(.white.opacity(0.85))
                         .offset(y: clock.dateTop)
                     Text(LockScreenPolicy.timeText(context.date))
                         .font(.system(size: 84 * clock.scale, weight: .semibold))
                         .tracking(-1.68 * clock.scale)
                         .monospacedDigit()
-                        .foregroundStyle(.white.opacity(0.9))
+                        .foregroundStyle(.white.opacity(0.92))
                         .offset(y: clock.timeTop)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

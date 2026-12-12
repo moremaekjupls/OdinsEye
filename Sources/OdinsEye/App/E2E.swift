@@ -192,7 +192,9 @@ enum E2E {
         shot(window, "cover")
         if let backdrop = vm.lockScreen.backdrop {
             check("backdrop fills the screen", near(backdrop.frame, layout.screen), "\(backdrop.frame)")
-            check("backdrop never takes the mouse", backdrop.ignoresMouseEvents && !backdrop.canBecomeKey)
+            // Вариант «как в кадре» (12.12): фон ловит касание, чтобы свернуть
+            // обложку, но клавиатуру не берёт — пароль остаётся системным.
+            check("backdrop never takes the keyboard", !backdrop.canBecomeKey && !backdrop.ignoresMouseEvents)
             check("backdrop is under the player", backdrop.level.rawValue < window.level.rawValue)
             shot(backdrop, "backdrop")
             composite(backdrop: backdrop, card: window, name: "lock-expanded")
@@ -204,5 +206,16 @@ enum E2E {
         await sleep(1.2)
         check("tap hides big cover", !vm.lockScreen.cover.expanded && near(window.frame, layout.collapsedFrame), "\(window.frame)")
         check("backdrop removed", vm.lockScreen.backdrop == nil)
+
+        // Касание фона мимо обложки тоже сворачивает её.
+        await click(window, at: CGPoint(x: 20 + 23, y: window.frame.height - 14 - 23))
+        await sleep(0.7)
+        if let backdrop = vm.lockScreen.backdrop, vm.lockScreen.cover.expanded {
+            await click(backdrop, at: CGPoint(x: 40, y: backdrop.frame.height / 2))
+            await sleep(1.2)
+            check("tap on backdrop hides big cover", !vm.lockScreen.cover.expanded && vm.lockScreen.backdrop == nil)
+        } else {
+            check("cover expands again", false)
+        }
     }
 }

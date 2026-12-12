@@ -221,16 +221,20 @@ final class LockScreenPlayer: ObservableObject {
         }
     }
 
-    /// Фон на весь экран. Он никогда не ловит мышь и не берёт клавиатуру:
-    /// нажатия мимо плеера и пароль остаются системными. Живёт только пока
-    /// обложка раскрыта.
+    /// Фон на весь экран, как в кадре 7b: закрывает и системное поле пароля.
+    /// Клавиатуру не берёт никогда (пароль и Touch ID остаются системными),
+    /// а касание по нему сворачивает обложку и возвращает системный экран.
+    /// Живёт только пока обложка раскрыта.
     private func showBackdrop(under card: NSWindow, on frame: CGRect) {
         let window: NSPanel
         if let backdrop {
             window = backdrop
         } else {
-            window = LockWindow(contentRect: frame, interactive: false)
-            window.contentView = NSHostingView(rootView: LockBackdropView(media: media))
+            window = LockWindow(contentRect: frame, interactive: true)
+            let state = cover
+            window.contentView = FirstMouseHostingView(rootView: LockBackdropView(media: media) {
+                withAnimation(Theme.lockCover) { state.expanded = false }
+            })
             window.level = NSWindow.Level(rawValue: card.level.rawValue - 1)
             window.setFrame(frame, display: false)
             window.alphaValue = 0

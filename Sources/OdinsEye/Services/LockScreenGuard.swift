@@ -109,13 +109,29 @@ enum LockScreenPolicy {
     }
 
     /// «17:00» по часам системы (12- или 24-часовой вид из локали).
+    /// Всегда 24 часа, как в кадре: «6:45 PM» на английской системе
+    /// расползалось вширь и было не похоже на макет.
     static func timeText(_ date: Date, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
         let f = DateFormatter()
-        f.locale = locale
+        f.locale = Locale(identifier: "en_US_POSIX")
         f.timeZone = timeZone
-        f.setLocalizedDateFormatFromTemplate("jmm")
+        f.dateFormat = "HH:mm"
         return f.string(from: date)
     }
+
+    /// Дата на языке, на котором приложение показывает себя, а не системы.
+    static func clockLocale(appLanguages: [String] = Bundle.main.preferredLocalizations) -> Locale {
+        Locale(identifier: appLanguages.first ?? "en")
+    }
+
+    /// Непрозрачность фона по высоте (0 сверху, 1 снизу): кадр 7b закрыт
+    /// фоном целиком, полосы с системной заставкой внизу нет.
+    static func backdropOpacity(atFraction y: CGFloat, on screen: CGRect) -> CGFloat { 1 }
+
+    /// Своя подпись внизу на месте системного поля пароля.
+    static let passwordHintKey = "Touch ID or password"
+    /// Подпись по кадру: по центру, 12 pt, низ холста минус 36.
+    static func passwordHintBottom(on screen: CGRect) -> CGFloat { 30 * frameScale(on: screen) }
 
     /// Что где стоит. Окно одно на оба вида: вмещает свёрнутую таблетку под
     /// системными часами и раскрытую стопку на полосе пароля.

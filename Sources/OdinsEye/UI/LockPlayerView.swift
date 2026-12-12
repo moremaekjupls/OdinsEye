@@ -129,7 +129,9 @@ struct LockControlsView: View {
             .frame(height: layout.playerHeight)
             .background(GlassSurface(shape: pill, tint: config.lockGlassTint))
             .foregroundStyle(.white)
-            .shadow(color: .black.opacity(0.35), radius: 20, y: 8)
+            // Без тени: окно таблетки ровно по её ширине, и тень обрезалась
+            // его краем в бледную прямоугольную кайму, заметную на светлых
+            // обоях. Край таблетке даёт системное стекло.
         }
     }
 

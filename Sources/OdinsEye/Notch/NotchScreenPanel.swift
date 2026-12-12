@@ -19,6 +19,9 @@ final class NotchScreenPanel {
     /// Monotonic stamp for the deferred half of closing: any newer open or
     /// close outdates the one still in flight.
     private var openGeneration = 0
+    /// Свайп вниз двумя пальцами над островом раскрывает панель.
+    private var scrollMonitor: Any?
+    private var swipeAccumulated: CGFloat = 0
 
     init(geometry: NotchGeometry, vm: NotchViewModel) {
         self.geometry = geometry
@@ -28,6 +31,8 @@ final class NotchScreenPanel {
     }
 
     func teardown() {
+        if let scrollMonitor { NSEvent.removeMonitor(scrollMonitor) }
+        scrollMonitor = nil
         pointer.stop()
         closeActiveRectWork?.cancel()
         cancellables.removeAll()
@@ -37,6 +42,22 @@ final class NotchScreenPanel {
         panel = nil
         rootView = nil
     }
+
+    /// Открыть так, как это сделало бы событие (E2E и предпросмотр).
+    func open(by event: NotchEvent) {
+        setOpen(true, by: event)
+        pointer.setInside(true)
+    }
+
+    func close() {
+        setOpen(false, by: .leave)
+        pointer.setInside(false)
+    }
+
+    func expandIsland() { expand() }
+
+    /// E2E и предпросмотр: настоящий курсор где-то в стороне и закрыл бы чёлку.
+    func stopPointerForPreview() { pointer.stop() }
 
     func toggle() {
         setOpen(!state.isOpen)
@@ -94,7 +115,7 @@ final class NotchScreenPanel {
             guard let self, vm.isVisible(.shelf) else { return }
             state.select(.shelf)
             state.isDropTargeted = true
-            setOpen(true)
+            setOpen(true, by: .drop)
         }
         root.onDragExited = { [weak self] in
             guard let self else { return }
@@ -107,7 +128,7 @@ final class NotchScreenPanel {
             state.isDropTargeted = false
             let accepted = vm.accept(urls: urls)
             pointer.setInside(true)
-            setOpen(true)
+            setOpen(true, by: .drop)
             scheduleCollapseIfPointerAway()
             return accepted
         }
@@ -179,7 +200,7 @@ final class NotchScreenPanel {
                 pointer.setInside(false)
                 return
             }
-            setOpen(inside)
+            setOpen(inside, by: inside ? .hover : .leave)
         }
         // Everything outside the visible panel must reach the app underneath:
         // a `nil` from hitTest only discards the event, it does not forward it.
@@ -187,6 +208,12 @@ final class NotchScreenPanel {
             self?.panel?.ignoresMouseEvents = !interactive
         }
         pointer.start()
+
+        state.onExpand = { [weak self] in self?.expand() }
+        scrollMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+            MainActor.assumeIsolated { self?.handleScroll(event) }
+            return event
+        }
 
         vm.$tab
             .removeDuplicates()
@@ -218,7 +245,7 @@ final class NotchScreenPanel {
                     if has {
                         if self.vm.isVisible(.agents) { self.vm.tab = .agents }
                         self.pointer.setInside(true)
-                        self.setOpen(true)
+                        self.setOpen(true, by: .agentRequest)
                         PeekySounds.shared.play(.ask)
                     } else {
                         self.scheduleCollapseIfPointerAway()
@@ -273,7 +300,7 @@ final class NotchScreenPanel {
         // reopen at once instead of waiting for a trip back to the notch.
         if geometry.hoverRect(for: state.openBodySize).contains(NSEvent.mouseLocation) {
             pointer.setInside(true)
-            setOpen(true)
+            setOpen(true, by: .hover)
         }
     }
 
@@ -287,7 +314,7 @@ final class NotchScreenPanel {
     /// Hands the keyboard to the panel, or gives it back.
     private func setKeyboard(_ wants: Bool) {
         if wants {
-            setOpen(true)
+            setOpen(true, by: .keyboard)
             pointer.setInside(true)
         }
         panel?.acceptsKeyboard = wants
@@ -315,8 +342,21 @@ final class NotchScreenPanel {
     /// it — the menu bar, the screen sleeping, the space changing — and takes
     /// the pin with it: a pin surviving any of those would be a panel stuck
     /// open on a screen nobody is looking at.
-    private func setOpen(_ open: Bool) {
+    private func setOpen(_ open: Bool, by event: NotchEvent = .menuToggle) {
+        // Уже открыт остров, а просят панель (файл, запрос агента, клавиатура).
+        if open, state.isOpen {
+            if !state.expanded,
+               IslandPolicy.next(from: .island, event: event, hasTrack: vm.media.track != nil, pinned: vm.isPinned) == .panel {
+                expand()
+            }
+            return
+        }
         guard state.isOpen != open else { return }
+        if open {
+            let level = IslandPolicy.next(
+                from: .closed, event: event, hasTrack: vm.media.track != nil, pinned: vm.isPinned)
+            state.expanded = level != .island
+        }
         if !open, vm.isPinned { vm.isPinned = false }
         openGeneration += 1
         closeActiveRectWork?.cancel()
@@ -325,6 +365,7 @@ final class NotchScreenPanel {
             // Grow the interactive area first so the pointer never falls
             // through a region the animation has not covered yet.
             applyActiveRect(open: true)
+            pointer.closeRect = geometry.hoverRect(for: state.openBodySize)
             Haptics.tick()
             withAnimation(Theme.openAnimation) { state.isOpen = true }
         } else {
@@ -343,6 +384,30 @@ final class NotchScreenPanel {
                 collapse()
             }
         }
+    }
+
+    /// Остров перетекает в панель: одна пружина формы, содержимое сменяется
+    /// размытием (`glassContent`). Площадь под мышью растёт сразу, до движения.
+    private func expand() {
+        guard state.isOpen, !state.expanded else { return }
+        Haptics.tick()
+        withAnimation(Theme.openAnimation) { state.expanded = true }
+        refreshOpenRects()
+    }
+
+    /// Пальцы вниз над островом: копим дельту одного жеста и раскрываем по порогу.
+    private func handleScroll(_ event: NSEvent) {
+        guard event.window === panel, state.isOpen, !state.expanded, event.hasPreciseScrollingDeltas else {
+            swipeAccumulated = 0
+            return
+        }
+        if event.phase == .began { swipeAccumulated = 0 }
+        swipeAccumulated += event.scrollingDeltaY
+        if IslandPolicy.isSwipeDown(accumulated: swipeAccumulated, naturalScrolling: event.isDirectionInvertedFromDevice) {
+            swipeAccumulated = 0
+            expand()
+        }
+        if event.phase == .ended || event.phase == .cancelled { swipeAccumulated = 0 }
     }
 
     /// The visual half of closing, one pass after the keyboard was let go.

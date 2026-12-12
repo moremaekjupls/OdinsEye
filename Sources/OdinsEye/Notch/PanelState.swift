@@ -14,6 +14,16 @@ final class PanelState: ObservableObject {
     /// Whether this screen's panel holds the keyboard. Per screen because only
     /// one window can be key, and it is this one the user clicked into.
     @Published var wantsKeyboard = false { didSet { notify(wantsKeyboard != oldValue) } }
+    /// Открыта панель с вкладками, а не остров-плеер. Решается при каждом
+    /// открытии (`IslandPolicy`): наведение при музыке даёт остров.
+    @Published var expanded = true
+
+    /// Раскрыть остров до панели: клик по острову, шеврон, свайп. Ставит владелец окна.
+    var onExpand: (() -> Void)?
+    func expand() { onExpand?() }
+
+    /// Уровень на экране сейчас.
+    var level: NotchLevel { isActive ? (expanded || isDropTargeted ? .panel : .island) : .closed }
 
     let geometry: NotchGeometry
     private let vm: NotchViewModel
@@ -38,7 +48,9 @@ final class PanelState: ObservableObject {
     /// Reading a size that returns the notch until `isOpen` flips would hand
     /// that step the collapsed size and leave the whole body drawn but deaf to
     /// the pointer.
-    var openBodySize: CGSize { geometry.expandedSize }
+    var openBodySize: CGSize {
+        expanded || isDropTargeted ? geometry.expandedSize : IslandPolicy.islandSize
+    }
 
     /// Size of the visible body for the current state.
     var bodySize: CGSize { isActive ? openBodySize : geometry.collapsedSize }

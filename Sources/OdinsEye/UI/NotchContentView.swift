@@ -8,6 +8,8 @@ struct NotchContentView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isOpen: Bool { panel.isActive }
+    /// Открыт остров-плеер, а не панель с вкладками.
+    private var isIsland: Bool { panel.level == .island }
     private var size: CGSize { panel.bodySize }
     private var topRadius: CGFloat { isOpen ? Theme.openTopRadius : Theme.collapsedTopRadius }
 
@@ -35,14 +37,17 @@ struct NotchContentView: View {
                 topRadius: topRadius,
                 bottomRadius: isOpen ? Theme.openBottomRadius : Theme.collapsedBottomRadius,
                 paints: paintsShape,
-                tintsWithSong: vm.tab == .media,
+                tintsWithSong: vm.tab == .media || isIsland,
                 media: vm.media
             )
             .frame(width: size.width + 2 * topRadius, height: size.height)
 
             VStack(spacing: 0) {
                 header
-                if isOpen {
+                if isIsland {
+                    IslandView(media: vm.media) { panel.expand() }
+                        .transition(.glassContent(reduceMotion: reduceMotion))
+                } else if isOpen {
                     content
                         .transition(.glassContent(reduceMotion: reduceMotion))
                 }
@@ -53,6 +58,8 @@ struct NotchContentView: View {
         .frame(width: size.width + 2 * topRadius, height: size.height, alignment: .top)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(isOpen ? Theme.openAnimation : Theme.closeAnimation, value: isOpen)
+        // Остров перетекает в панель той же пружиной открытия.
+        .animation(Theme.openAnimation, value: panel.expanded)
         .animation(Theme.paneAnimation, value: vm.tab)
     }
 
@@ -65,21 +72,12 @@ struct NotchContentView: View {
     // this row; the tab switcher lives in the rail below.
 
     private var header: some View {
+        // Названия вкладки здесь нет: оно повторяло выбранный значок в колонке.
         HStack(spacing: 0) {
-            if isOpen {
-                // Sentence case, like a window title — the one label in the
-                // panel that says where you are.
-                Text(vm.tab.title)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Theme.secondary)
-                    .padding(.leading, 16)
-                    .id(vm.tab)
-                    .transition(.glassContent(reduceMotion: reduceMotion))
-            }
             Spacer(minLength: 0)
             Color.clear.frame(width: panel.geometry.notchSize.width, height: 1)
             Spacer(minLength: 0)
-            if isOpen {
+            if isOpen, !isIsland {
                 trailing
                     .padding(.trailing, 16)
                     .transition(.glassContent(reduceMotion: reduceMotion))

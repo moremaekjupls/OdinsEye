@@ -60,6 +60,9 @@ final class NotchController {
     /// reads and writes them directly, and a controller method per switch
     /// would only forward.
     var viewModel: NotchViewModel? { vm }
+
+    /// Панель на экране с вырезом, если он есть (E2E и предпросмотр).
+    var screenPanel: NotchScreenPanel? { panel }
     var privacy: PrivacyMode? { vm?.privacy }
     var keepAwake: KeepAwake? { vm?.keepAwake }
 

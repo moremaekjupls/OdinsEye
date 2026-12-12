@@ -46,9 +46,11 @@ import Testing
     }
 
     /// На обычном экране видны и обложка, и плеер, и вместе они дают окно.
+    /// Вариант B (Figma 7b, утверждён 12.12): обложка 260 pt, не больше, даже
+    /// если места хватает на крупнее.
     @Test func regularScreenShowsCoverAndPlayer() {
         let layout = LockScreenPolicy.layout(on: CGRect(x: 0, y: 0, width: 1470, height: 956))
-        #expect(layout.coverSide >= 300)
+        #expect(layout.coverSide == 260)
         #expect(layout.playerHeight == LockScreenPolicy.playerHeight)
         #expect(abs(layout.frame.height - (LockScreenPolicy.coverMargin + layout.coverSide + LockScreenPolicy.gap + layout.playerHeight)) < 0.5)
     }
@@ -68,5 +70,55 @@ import Testing
         let layout = LockScreenPolicy.layout(on: CGRect(x: 0, y: 0, width: 800, height: 300))
         #expect(layout.coverSide == 0)
         #expect(layout.frame.height == layout.playerHeight)
+    }
+
+    /// Вариант B: раскрытая таблетка 380 pt, свёрнутая 360, высота одна и та же
+    /// (128), чтобы таблетка не прыгала по высоте.
+    @Test func expandedPillIsWiderThanCollapsed() {
+        let layout = LockScreenPolicy.layout(on: CGRect(x: 0, y: 0, width: 1470, height: 956))
+        #expect(layout.playerWidth(expanded: false) == 360)
+        #expect(layout.playerWidth(expanded: true) == 380)
+        #expect(layout.playerHeight == 128)
+        #expect(layout.frame.width >= layout.playerWidth(expanded: true))
+        // Узкий экран: таблетка не шире 90 % экрана ни в каком виде.
+        let narrow = LockScreenPolicy.layout(on: CGRect(x: 0, y: 0, width: 360, height: 700))
+        #expect(narrow.playerWidth(expanded: true) <= 360 * 0.9 + 0.5)
+        #expect(narrow.playerWidth(expanded: false) <= 360 * 0.9 + 0.5)
+    }
+
+    /// Маленькая обложка в таблетке есть только в свёрнутом виде: раскрытая
+    /// стоит сверху и заменяет её. Если большая не помещается, маленькая
+    /// остаётся всегда.
+    @Test func thumbnailOnlyWhileCollapsed() {
+        let regular = LockScreenPolicy.layout(on: CGRect(x: 0, y: 0, width: 1470, height: 956))
+        #expect(regular.showsThumbnail(expanded: false))
+        #expect(!regular.showsThumbnail(expanded: true))
+        let low = LockScreenPolicy.layout(on: CGRect(x: 0, y: 0, width: 800, height: 300))
+        #expect(low.showsThumbnail(expanded: false))
+        #expect(low.showsThumbnail(expanded: true))
+    }
+
+    /// Стопка «обложка, зазор, таблетка» стоит под часами и целиком выше зоны
+    /// пароля на любых экранах, где обложка помещается, и центрирована.
+    @Test func expandedStackSitsBetweenClockAndPassword() {
+        for screen in [CGRect(x: 0, y: 0, width: 1470, height: 956), CGRect(x: 0, y: 0, width: 1512, height: 982),
+                       CGRect(x: -1920, y: 0, width: 1920, height: 1080), CGRect(x: 0, y: 0, width: 1280, height: 600)] {
+            let layout = LockScreenPolicy.layout(on: screen)
+            guard layout.coverSide > 0 else { continue }
+            let floor = screen.minY + screen.height * LockScreenPolicy.reservedBottomFraction
+            #expect(layout.frame.minY >= floor - 0.5)
+            #expect(layout.frame.maxY <= screen.maxY - screen.height * 0.22)
+            #expect(layout.coverSide <= 260)
+            #expect(abs(layout.frame.height - (LockScreenPolicy.coverMargin + layout.coverSide + LockScreenPolicy.gap + layout.playerHeight)) < 0.5)
+        }
+    }
+
+    /// Фон раскрытой обложки: затемнение 28 %, размытие пересчитано из 80 pt
+    /// экрана в пиксели уменьшенной до 200 px картинки.
+    @Test func backdropDimAndBlur() {
+        #expect(LockScreenPolicy.backdropDim == 0.28)
+        let sigma = LockScreenPolicy.backdropSigma(screenWidth: 1470)
+        #expect(abs(sigma - 40 * 200 / 1470) < 0.01)
+        #expect(LockScreenPolicy.backdropSigma(screenWidth: 0) > 0)
     }
 }

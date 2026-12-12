@@ -207,16 +207,15 @@ struct LockControlsView: View {
                     Image(systemName: media.isPlaying ? "pause.fill" : "play.fill")
                         .font(.system(size: 19))
                         .contentTransition(.symbolEffect(.replace.downUp, options: .speed(2)))
-                        .frame(width: 40, height: 40)
-                        .background(Circle().fill(.white.opacity(0.14)))
                 }
+                .buttonStyle(LiquidButtonStyle(size: 40, prominent: true))
                 Button { tapLog.notice("tap: next"); media.next() } label: {
                     Image(systemName: "forward.fill").font(.system(size: 15)).frame(width: 30, height: 30)
                 }
                 .disabled(!media.canSkip)
                 .opacity(media.canSkip ? 1 : 0.35)
             }
-            .buttonStyle(PressScaleStyle(scale: 0.92))
+            .buttonStyle(LiquidButtonStyle(size: 30))
             .frame(maxWidth: .infinity)
         }
         .padding(.horizontal, 20)
@@ -345,7 +344,7 @@ struct LockControlsView: View {
             }
             .frame(maxWidth: .infinity)
         }
-        .buttonStyle(LockButtonStyle())
+        .buttonStyle(LiquidButtonStyle(size: 40))
         .frame(height: 36)
     }
 }
@@ -364,20 +363,7 @@ private struct SharedCover: ViewModifier {
     }
 }
 
-/// Нажатие отвечает сразу, на касании: лёгкое сжатие и затемнение. Подсветки
-/// по наведению нет: на блокировке курсор ничего не обещает.
-private struct LockButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .frame(minWidth: 40, minHeight: 40)
-            .contentShape(Rectangle())
-            .scaleEffect(configuration.isPressed ? 0.9 : 1)
-            .opacity(configuration.isPressed ? 0.6 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
-    }
-}
-
-/// Сжатие на касании, сразу: отклик не ждёт отпускания.
+/// Обложки: сжатие на касании, сразу. Капля им не нужна, это не кнопки плеера.
 private struct PressScaleStyle: ButtonStyle {
     let scale: CGFloat
     func makeBody(configuration: Configuration) -> some View {

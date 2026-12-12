@@ -163,7 +163,7 @@ private struct ChevronButton: View {
                 .frame(width: 28, height: 28)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LiquidButtonStyle(size: 28))
         .onHover { hovering = $0 }
         .help(localized("Expand"))
         .accessibilityLabel(localized("Expand"))

@@ -1,7 +1,7 @@
 #!/bin/bash
 # swift test — в том числе на машине без Xcode.
 #
-# Сторы тестируются, панель нет: вырез, наведение и раскладка проверяются глазами.
+# Вырез, наведение и раскладку тесты не видят: это проверяется глазами.
 #
 # Зачем обёртка. Голый `swift test` на машине, где стоят только Command Line
 # Tools, падает с `no such module 'Testing'`, и это легко принять за «нужен
@@ -44,4 +44,5 @@ export ODINSEYE_SUPPORT_DIR="$(mktemp -d /tmp/odinseye-test.XXXXXX)"
 # а это тот bash, что стоит на macOS и на раннере — раскрытие пустого массива
 # считается обращением к неустановленной переменной. При полном Xcode массив
 # как раз пустой.
-exec swift test ${ARGS[@]+"${ARGS[@]}"} "$@"
+trap 'rm -rf "$ODINSEYE_SUPPORT_DIR"' EXIT
+swift test ${ARGS[@]+"${ARGS[@]}"} "$@"

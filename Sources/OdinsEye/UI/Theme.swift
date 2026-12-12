@@ -231,44 +231,17 @@ struct OptionalHelp: ViewModifier {
     }
 }
 
-/// Round transport button for the player. The small ones get a plate under
-/// the pointer; the prominent one brightens. All of them give on press.
+/// Round transport button for the player: the liquid drop with the player's
+/// glyph sizes.
 struct NotchButtonStyle: ButtonStyle {
     var size: CGFloat = 26
     var prominent = false
 
     func makeBody(configuration: Configuration) -> some View {
-        NotchButton(configuration: configuration, size: size, prominent: prominent)
-    }
-
-    private struct NotchButton: View {
-        let configuration: ButtonStyleConfiguration
-        let size: CGFloat
-        let prominent: Bool
-        @Environment(\.isEnabled) private var isEnabled
-        @State private var hovering = false
-
-        private var fill: Color {
-            let lit = hovering && isEnabled
-            if prominent {
-                return configuration.isPressed ? Theme.surfacePressed : (lit ? Color.white.opacity(0.18) : Theme.surfaceHover)
-            }
-            return configuration.isPressed ? Theme.surfaceHover : (lit ? Theme.surface : Color.clear)
-        }
-
-        var body: some View {
-            configuration.label
-                .font(.system(size: prominent ? 17 : 13, weight: .medium))
-                .foregroundStyle(.white)
-                .contentTransition(.symbolEffect(.replace))
-                .frame(width: size, height: size)
-                .background(Circle().fill(fill))
-                .scaleEffect(configuration.isPressed ? 0.92 : 1)
-                .contentShape(Circle())
-                .onHover { hovering = $0 }
-                .animation(Theme.press, value: configuration.isPressed)
-                .animation(Theme.contentAnimation, value: hovering)
-        }
+        LiquidButtonStyle(size: size, prominent: prominent).makeBody(configuration: configuration)
+            .font(.system(size: prominent ? 17 : 13, weight: .medium))
+            .foregroundStyle(.white)
+            .contentTransition(.symbolEffect(.replace))
     }
 }
 

@@ -326,8 +326,7 @@ private struct Rail: View {
                         .frame(width: 30, height: panel.geometry.railIconHeight)
                         .background {
                             if vm.tab == tab {
-                                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                    .fill(Theme.surfaceHover)
+                                LiquidLens()
                                     .matchedGeometryEffect(id: "selection", in: lens)
                             } else if hovered == tab {
                                 RoundedRectangle(cornerRadius: 7, style: .continuous)

@@ -18,6 +18,9 @@ enum Support {
         let url: URL
         if let override = ProcessInfo.processInfo.environment["ODINSEYE_SUPPORT_DIR"], !override.isEmpty {
             url = URL(fileURLWithPath: override, isDirectory: true)
+        } else if temporaryForTests(arguments: ProcessInfo.processInfo.arguments) {
+            // Тесты без `Scripts/test.sh`: настоящую папку всё равно не трогаем.
+            url = fm.temporaryDirectory.appendingPathComponent("odinseye-test", isDirectory: true)
         } else {
             url = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
                 .appendingPathComponent("OdinsEye", isDirectory: true)
@@ -25,6 +28,11 @@ enum Support {
         try? fm.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }()
+
+    /// Запущен ли код из тестового бандла.
+    static func temporaryForTests(arguments: [String]) -> Bool {
+        arguments.contains { $0.contains(".xctest") }
+    }
 
     /// A file inside it, with the folder guaranteed to exist by the time the
     /// path is handed back — which is the only reason this is a function and

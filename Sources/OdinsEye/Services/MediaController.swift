@@ -197,6 +197,12 @@ final class MediaController: ObservableObject {
         canSkip = true
     }
 
+    /// Убирает подставной трек: «ничего не играет» для E2E.
+    func clearStageForE2E() {
+        guard staged else { return }
+        clear()
+    }
+
     private func apply(_ snapshot: NowPlayingFeed.Snapshot) {
         guard !staged else { return }
         guard !snapshot.isEmpty else { return clear() }

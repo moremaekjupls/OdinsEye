@@ -11,7 +11,9 @@ enum GlassPreview {
     static func run(controller: NotchController, style: String) {
         guard ProcessInfo.processInfo.environment["ODINSEYE_SUPPORT_DIR"] != nil,
               let vm = controller.viewModel, let screen = NotchGeometry.notched()?.screen ?? NSScreen.main else { return }
-        let light = style == "light"
+        // «light», «dark», «dark-island», «light-island», «dark-panel».
+        let light = style.hasPrefix("light")
+        let mode = style.split(separator: "-").dropFirst().first.map(String.init)
 
         // Только полоса под панелью и таблеткой, не весь экран: снимок берёт ровно её.
         let area = CGRect(
@@ -33,9 +35,21 @@ enum GlassPreview {
                 vm.media.stageForE2E(
                     title: "Night Drive", artist: "Kira Sato", artwork: E2E.sampleArtwork(), duration: 211, position: 84)
                 vm.tab = .media
-                controller.toggle()
-                vm.isPinned = true
-                vm.lockScreen.showPreview()
+                switch mode {
+                case "island":
+                    controller.screenPanel?.stopPointerForPreview()
+                    controller.screenPanel?.open(by: .hover)
+                case "panel":
+                    controller.screenPanel?.stopPointerForPreview()
+                    controller.screenPanel?.open(by: .hover)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                        MainActor.assumeIsolated { controller.screenPanel?.expandIsland() }
+                    }
+                default:
+                    controller.toggle()
+                    vm.isPinned = true
+                    vm.lockScreen.showPreview()
+                }
             }
         }
         // Готово: скрипт снимает только эту полосу (верхний левый угол, pt) и

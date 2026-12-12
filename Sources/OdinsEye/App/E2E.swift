@@ -19,13 +19,14 @@ enum E2E {
         NSLog("OdinsEye e2e: %@ %@ %@", ok ? "PASS" : "FAIL", name, detail)
     }
 
-    static func run(vm: NotchViewModel, reportPath: String) {
+    static func run(vm: NotchViewModel, controller: NotchController, reportPath: String) {
         guard ProcessInfo.processInfo.environment["ODINSEYE_SUPPORT_DIR"] != nil else {
             NSLog("OdinsEye e2e: refusing to run without ODINSEYE_SUPPORT_DIR")
             exit(2)
         }
         Task { @MainActor in
             await scenario(vm: vm)
+            await island(vm: vm, controller: controller)
             let data = (try? JSONEncoder().encode(checks)) ?? Data()
             try? data.write(to: URL(fileURLWithPath: reportPath))
             exit(checks.allSatisfy(\.ok) ? 0 : 1)
@@ -58,6 +59,36 @@ enum E2E {
         view.cacheDisplay(in: view.bounds, to: rep)
         let dir = Support.folder
         try? rep.representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("e2e-\(name).png"))
+    }
+
+    /// 5. Остров B: наведение при музыке даёт остров 320×170, раскрытие панель
+    /// 620×208, без музыки наведение сразу панель. Только на Mac с вырезом.
+    private static func island(vm: NotchViewModel, controller: NotchController) async {
+        guard let screen = controller.screenPanel else {
+            NSLog("OdinsEye e2e: no notch on this Mac, island checks skipped")
+            return
+        }
+        let state = screen.state
+        screen.stopPointerForPreview()
+        vm.media.stageForE2E(
+            title: "Night Drive", artist: "Kira Sato", artwork: sampleArtwork(), duration: 211, position: 84)
+        screen.open(by: .hover)
+        await sleep(0.6)
+        check("hover with music opens the island", state.level == .island, "\(state.level)")
+        check("island is 320x170", state.bodySize == IslandPolicy.islandSize, "\(state.bodySize)")
+        screen.expandIsland()
+        await sleep(0.6)
+        check("expand gives the panel", state.level == .panel && state.bodySize == IslandPolicy.panelSize,
+              "\(state.level) \(state.bodySize)")
+        screen.close()
+        await sleep(0.8)
+        check("leaving closes", state.level == .closed)
+        vm.media.clearStageForE2E()
+        screen.open(by: .hover)
+        await sleep(0.6)
+        check("hover without music opens the panel", state.level == .panel, "\(state.level)")
+        screen.close()
+        await sleep(0.6)
     }
 
     /// Фон и карточка одним кадром, как они стоят на экране: снимок раскрытого вида.

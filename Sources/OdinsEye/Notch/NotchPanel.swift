@@ -117,6 +117,13 @@ final class NotchPanel: NSPanel {
         return responder.tryToPerform(action, with: self)
     }
 
+    // В неактивном окне macOS рисует вместо `glassEffect(.clear)` серую
+    // матовую заглушку, а чёлка ключевым окном не бывает. Методы закрытые:
+    // если macOS их уберёт, вернётся заглушка, больше ничего не сломается.
+    @objc(_hasActiveAppearance) private func looksActive() -> Bool { true }
+    @objc(_hasKeyAppearance) private func looksKey() -> Bool { true }
+    @objc(_hasMainAppearance) private func looksMain() -> Bool { true }
+
     init(contentRect: NSRect) {
         super.init(
             contentRect: contentRect,

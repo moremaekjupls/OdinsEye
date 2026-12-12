@@ -199,6 +199,18 @@ struct NotchContentView: View {
     }
 }
 
+/// Затемнение поверх стекла чёлки: у выреза чёрное, книзу сходит в чистое
+/// стекло (вариант A, выбран 12.12 по кадру Canopy).
+enum PanelGlassFade {
+    static let stops: [(location: CGFloat, opacity: Double)] = [(0, 1), (0.22, 0.85), (0.62, 0.25), (1, 0)]
+
+    static func gradient(_ color: Color) -> LinearGradient {
+        LinearGradient(
+            stops: stops.map { Gradient.Stop(color: color.opacity($0.opacity), location: $0.location) },
+            startPoint: .top, endPoint: .bottom)
+    }
+}
+
 /// Фон панели: чёрный, как чёлка. По переключателям в настройках на вкладке
 /// «Музыка» подмешивается цвет обложки, а сам фон может стать стеклом.
 /// Наблюдает за плеером сам, чтобы смена обложки не перерисовывала всю панель.
@@ -224,7 +236,10 @@ private struct PanelBackground: View {
             if paints, glass, config.glass {
                 // Общее стекло с тёмным оттенком: текст панели белый и должен
                 // читаться на любых обоях, а кромка и размытие те же, что везде.
+                // С «Уменьшить прозрачность» поверхность сплошная того же
+                // цвета, и затемнение на ней не видно.
                 GlassSurface(shape: shape, color: base, tint: config.glassTint)
+                    .overlay(shape.fill(PanelGlassFade.gradient(base)).allowsHitTesting(false))
             } else {
                 shape.fill(paints ? base : Color.clear)
             }

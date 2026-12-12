@@ -198,7 +198,8 @@ enum E2E {
         } else {
             check("backdrop shown", false)
         }
-        await click(window, at: CGPoint(x: window.frame.width / 2, y: window.frame.height - 40))
+        // По центру большой обложки: в кадре 7b она ниже верха окна на coverInset.
+        await click(window, at: CGPoint(x: window.frame.width / 2, y: window.frame.height - layout.coverInset - layout.coverSide / 2))
         await sleep(1.2)
         check("tap hides big cover", !vm.lockScreen.cover.expanded && near(window.frame, layout.collapsedFrame), "\(window.frame)")
         check("backdrop removed", vm.lockScreen.backdrop == nil)

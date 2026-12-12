@@ -26,6 +26,7 @@ enum E2E {
         }
         Task { @MainActor in
             await scenario(vm: vm)
+            await driftClick()
             await island(vm: vm, controller: controller)
             let data = (try? JSONEncoder().encode(checks)) ?? Data()
             try? data.write(to: URL(fileURLWithPath: reportPath))
@@ -51,6 +52,41 @@ enum E2E {
             }
             await sleep(0.08)
         }
+    }
+
+    /// Клик с дрожанием трекпада по жидкой кнопке: ровно одно нажатие, жест
+    /// родителя (остров раскрывается по клику) не срабатывает. Кнопка пробная:
+    /// настоящая пауза остановила бы музыку на Маке.
+    private static func driftClick() async {
+        final class Hits { var button = 0, parent = 0 }
+        let hits = Hits()
+        let window = NSPanel(
+            contentRect: NSRect(x: 200, y: 200, width: 120, height: 120),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.contentView = NSHostingView(
+            rootView: Button { hits.button += 1 } label: { Image(systemName: "play.fill") }
+                .buttonStyle(LiquidButtonStyle(size: 40))
+                .frame(width: 120, height: 120)
+                .contentShape(Rectangle())
+                .onTapGesture { hits.parent += 1 })
+        window.orderFrontRegardless()
+        await sleep(0.5)
+        let steps: [(NSEvent.EventType, CGPoint)] = [
+            (.leftMouseDown, CGPoint(x: 60, y: 60)), (.leftMouseDragged, CGPoint(x: 63, y: 61)),
+            (.leftMouseUp, CGPoint(x: 63, y: 61)),
+        ]
+        for (type, point) in steps {
+            if let event = NSEvent.mouseEvent(
+                with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) {
+                window.sendEvent(event)
+            }
+            await sleep(0.08)
+        }
+        await sleep(0.3)
+        check("click with drift presses once", hits.button == 1, "\(hits.button)")
+        check("parent tap stays silent", hits.parent == 0, "\(hits.parent)")
+        window.orderOut(nil)
     }
 
     private static func shot(_ window: NSWindow, _ name: String) {

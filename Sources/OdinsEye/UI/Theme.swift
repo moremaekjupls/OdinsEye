@@ -233,7 +233,7 @@ struct OptionalHelp: ViewModifier {
 
 /// Round transport button for the player: the liquid drop with the player's
 /// glyph sizes.
-struct NotchButtonStyle: ButtonStyle {
+struct NotchButtonStyle: PrimitiveButtonStyle {
     var size: CGFloat = 26
     var prominent = false
 

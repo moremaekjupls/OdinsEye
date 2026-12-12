@@ -26,4 +26,9 @@ import Testing
         let right = LiquidDrop.stretch(CGSize(width: 12, height: 0))
         #expect(right.width > 1 && right.height < 1)
     }
+
+    @Test func aShakyClickStillCounts() {
+        #expect(LiquidDrop.releases(CGSize(width: 3, height: 1), size: 40))
+        #expect(!LiquidDrop.releases(CGSize(width: 60, height: 0), size: 40))
+    }
 }

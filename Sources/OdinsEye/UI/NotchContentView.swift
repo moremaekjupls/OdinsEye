@@ -310,6 +310,7 @@ private struct Rail: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Подсветка выбранной вкладки одна на всю колонку и переезжает между значками.
     @Namespace private var lens
+    @State private var lensStretched = false
 
     /// Long enough to swallow a pass-through, short enough that a deliberate
     /// hover still feels like it answered instantly.
@@ -326,7 +327,7 @@ private struct Rail: View {
                         .frame(width: 30, height: panel.geometry.railIconHeight)
                         .background {
                             if vm.tab == tab {
-                                LiquidLens()
+                                LiquidLens(stretched: lensStretched)
                                     .matchedGeometryEffect(id: "selection", in: lens)
                             } else if hovered == tab {
                                 RoundedRectangle(cornerRadius: 7, style: .continuous)
@@ -354,6 +355,11 @@ private struct Rail: View {
         .frame(width: 30)
         .frame(height: panel.geometry.standardContentHeight, alignment: .center)
         .animation(Theme.contentAnimation, value: hovered)
+        .onChange(of: vm.tab) {
+            guard !reduceMotion else { return }
+            withAnimation(.spring(response: 0.18, dampingFraction: 0.9)) { lensStretched = true }
+            withAnimation(.spring(response: 0.39, dampingFraction: 0.5).delay(0.16)) { lensStretched = false }
+        }
         // С «Уменьшить движение» подсветка переставляется сразу.
         .animation(reduceMotion ? nil : Theme.openAnimation, value: vm.tab)
         // Moving to another icon cancels the pending switch along with the

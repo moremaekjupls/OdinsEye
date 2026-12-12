@@ -18,9 +18,11 @@ enum Support {
         let url: URL
         if let override = ProcessInfo.processInfo.environment["ODINSEYE_SUPPORT_DIR"], !override.isEmpty {
             url = URL(fileURLWithPath: override, isDirectory: true)
-        } else if temporaryForTests(arguments: ProcessInfo.processInfo.arguments) {
+        } else if temporaryForTests(arguments: ProcessInfo.processInfo.arguments)
+            || NSClassFromString("XCTestCase") != nil {
             // Тесты без `Scripts/test.sh`: настоящую папку всё равно не трогаем.
-            url = fm.temporaryDirectory.appendingPathComponent("odinseye-test", isDirectory: true)
+            url = fm.temporaryDirectory.appendingPathComponent(
+                "odinseye-test-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true)
         } else {
             url = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
                 .appendingPathComponent("OdinsEye", isDirectory: true)

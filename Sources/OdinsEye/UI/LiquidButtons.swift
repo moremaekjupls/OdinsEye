@@ -18,6 +18,12 @@ enum LiquidDrop {
         (1 - 1 / (abs(x) * 0.55 / 48 + 1)) * reach * (x < 0 ? -1 : 1)
     }
 
+    /// Отпустили достаточно близко, чтобы это считалось нажатием. Дрожание
+    /// трекпада нажатие не съедает.
+    static func releases(_ translation: CGSize, size: CGFloat) -> Bool {
+        hypot(translation.width, translation.height) <= size / 2 + 8
+    }
+
     /// Вытягивается вдоль тяги и худеет поперёк.
     static func stretch(_ pull: CGSize) -> CGSize {
         let kx = min(abs(pull.width) / 60, 0.2), ky = min(abs(pull.height) / 60, 0.2)
@@ -25,7 +31,9 @@ enum LiquidDrop {
     }
 }
 
-struct LiquidButtonStyle: ButtonStyle {
+/// `PrimitiveButtonStyle`: нажатие и тягу ведёт один жест. Отдельный
+/// `DragGesture` поверх обычной кнопки отменял нажатие уже от сдвига в 3 pt.
+struct LiquidButtonStyle: PrimitiveButtonStyle {
     var size: CGFloat = 40
     var prominent = false
 
@@ -34,16 +42,23 @@ struct LiquidButtonStyle: ButtonStyle {
     }
 
     private struct LiquidButton: View {
-        let configuration: ButtonStyleConfiguration
+        let configuration: PrimitiveButtonStyleConfiguration
         let size: CGFloat
         let prominent: Bool
         @Environment(\.isEnabled) private var isEnabled
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @State private var hovering = false
-        @State private var pull = CGSize.zero
+        /// `GestureState`, а не `State`: отменённый жест (окно ушло, панель
+        /// перестала ловить мышь) иначе оставил бы кнопку оттянутой.
+        @GestureState(resetTransaction: Transaction(animation: .spring(response: 0.5, dampingFraction: 0.58)))
+        private var drag: CGSize?
 
         var body: some View {
-            let down = configuration.isPressed
+            let down = drag != nil && isEnabled
+            let pull =
+                reduceMotion || !isEnabled
+                ? .zero
+                : CGSize(width: LiquidDrop.band(drag?.width ?? 0), height: LiquidDrop.band(drag?.height ?? 0))
             let hover = hovering && isEnabled
             let growth = reduceMotion ? 0 : LiquidDrop.growth(hover: hover, down: down, prominent: prominent)
             let stretch = LiquidDrop.stretch(pull)
@@ -77,38 +92,31 @@ struct LiquidButtonStyle: ButtonStyle {
             .contentShape(Circle())
             .onHover { hovering = $0 }
             .animation(Theme.contentAnimation, value: lit)
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 2)
-                    .onChanged { drag in
-                        guard isEnabled, !reduceMotion else { return }
-                        withAnimation(.spring(response: 0.18, dampingFraction: 1)) {
-                            pull = CGSize(
-                                width: LiquidDrop.band(drag.translation.width),
-                                height: LiquidDrop.band(drag.translation.height))
-                        }
+            .onDisappear { hovering = false }
+            .accessibilityAction { configuration.trigger() }
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .updating($drag) { value, drag, transaction in
+                        transaction.animation = .spring(response: 0.18, dampingFraction: 1)
+                        drag = value.translation
                     }
-                    .onEnded { _ in
-                        withAnimation(.spring(response: 0.5, dampingFraction: 0.58)) { pull = .zero }
+                    .onEnded { value in
+                        if isEnabled, LiquidDrop.releases(value.translation, size: size) { configuration.trigger() }
                     })
         }
     }
 }
 
 /// Линза выбранной вкладки: переезжает и по дороге вытягивается по ходу.
+/// Вытяжкой управляет колонка вкладок: только при смене вкладки, не при
+/// каждом открытии панели.
 struct LiquidLens: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var stretched = false
+    var stretched: Bool
 
     var body: some View {
         Capsule()
             .fill(Theme.surfaceHover)
             .overlay(Capsule().strokeBorder(.white.opacity(0.35), lineWidth: 1))
-            .scaleEffect(x: stretched ? 0.82 : 1, y: stretched ? 1.35 : 1)
-            // Линза в новом месте появляется заново: тянется и отпускает.
-            .onAppear {
-                guard !reduceMotion else { return }
-                withAnimation(.spring(response: 0.18, dampingFraction: 0.9)) { stretched = true }
-                withAnimation(.spring(response: 0.39, dampingFraction: 0.5).delay(0.16)) { stretched = false }
-            }
+            .scaleEffect(x: stretched ? 0.88 : 1, y: stretched ? 1.2 : 1)
     }
 }

@@ -130,6 +130,43 @@ import Testing
         #expect(LockScreenPolicy.timeText(date, locale: ru, timeZone: cal.timeZone) == "17:00")
     }
 
+    /// Фото живой блокировки 12.12: на английской системе вышло «6:45 PM».
+    /// Часы кадра всегда 24-часовые, без AM/PM, при любой локали.
+    @Test func clockIs24HourOnAnEnglishSystem() {
+        var parts = DateComponents()
+        parts.year = 2026; parts.month = 12; parts.day = 12; parts.hour = 18; parts.minute = 45
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+        let date = cal.date(from: parts)!
+        for id in ["en_US", "ru_RU", "en_GB", "uz_Latn_UZ"] {
+            #expect(LockScreenPolicy.timeText(date, locale: Locale(identifier: id), timeZone: cal.timeZone) == "18:45")
+        }
+    }
+
+    /// Дата на языке приложения, а не системы: приложение по-русски даёт
+    /// «Суббота, 12 декабря» и на английской системе.
+    @Test func dateFollowsTheAppLanguage() {
+        #expect(LockScreenPolicy.clockLocale(appLanguages: ["ru"]).language.languageCode?.identifier == "ru")
+        #expect(LockScreenPolicy.clockLocale(appLanguages: ["en"]).language.languageCode?.identifier == "en")
+    }
+
+    /// Фото живой блокировки 12.12: внизу фон сходил на нет, и в полосе
+    /// была видна системная заставка. Как в кадре: фон непрозрачен до низа.
+    @Test func backdropReachesTheBottom() {
+        for screen in Self.screens {
+            for y in stride(from: 0.0, through: 1.0, by: 0.05) {
+                #expect(LockScreenPolicy.backdropOpacity(atFraction: y, on: screen) == 1)
+            }
+        }
+    }
+
+    /// Своя подпись внизу вместо системного поля, переведена.
+    @Test func passwordHintIsLocalized() throws {
+        #expect(LockScreenPolicy.passwordHintKey == "Touch ID or password")
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let ru = try String(contentsOf: root.appendingPathComponent("Resources/ru.lproj/Localizable.strings"), encoding: .utf8)
+        #expect(ru.contains("\"Touch ID or password\" = \"Touch ID или пароль\";"))
+    }
+
     /// Фон раскрытой обложки: затемнение 28 %, размытие пересчитано из 80 pt
     /// экрана в пиксели уменьшенной до 200 px картинки.
     @Test func backdropDimAndBlur() {

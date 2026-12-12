@@ -180,7 +180,25 @@ final class MediaController: ObservableObject {
 
     // MARK: - Feed
 
+    /// Подставной трек для E2E и снимков: настоящий плеер его не перебивает.
+    private var staged = false
+
+    /// Ставит подставной трек (снимки E2E, где ничего не играет). Только на
+    /// временных данных, как и весь E2E.
+    func stageForE2E(title: String, artist: String, artwork: NSImage, duration: TimeInterval, position: TimeInterval) {
+        guard ProcessInfo.processInfo.environment["ODINSEYE_SUPPORT_DIR"] != nil else { return }
+        staged = true
+        track = Track(title: title, artist: artist, album: "", key: "e2e|\(title)")
+        self.artwork = artwork
+        self.duration = duration
+        self.position = position
+        anchor = nil
+        isPlaying = false
+        canSkip = true
+    }
+
     private func apply(_ snapshot: NowPlayingFeed.Snapshot) {
+        guard !staged else { return }
         guard !snapshot.isEmpty else { return clear() }
 
         let key = "\(snapshot.title)|\(snapshot.artist)|\(snapshot.album)"

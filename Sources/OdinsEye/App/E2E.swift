@@ -60,6 +60,48 @@ enum E2E {
         try? rep.representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("e2e-\(name).png"))
     }
 
+    /// Фон и карточка одним кадром, как они стоят на экране: снимок раскрытого вида.
+    private static func composite(backdrop: NSWindow, card: NSWindow, name: String) {
+        guard let bView = backdrop.contentView, let cView = card.contentView,
+              let bRep = bView.bitmapImageRepForCachingDisplay(in: bView.bounds),
+              let cRep = cView.bitmapImageRepForCachingDisplay(in: cView.bounds) else { return }
+        bView.cacheDisplay(in: bView.bounds, to: bRep)
+        cView.cacheDisplay(in: cView.bounds, to: cRep)
+        let size = backdrop.frame.size
+        let image = NSImage(size: size)
+        image.lockFocus()
+        bRep.draw(in: CGRect(origin: .zero, size: size))
+        let origin = CGPoint(x: card.frame.minX - backdrop.frame.minX, y: card.frame.minY - backdrop.frame.minY)
+        // `draw(in:)` у представления копирует пиксели вместе с прозрачностью
+        // и закрашивает фон чёрным; нужно наложение.
+        cRep.draw(in: CGRect(origin: origin, size: card.frame.size), from: .zero, operation: .sourceOver,
+                  fraction: 1, respectFlipped: false, hints: nil)
+        image.unlockFocus()
+        guard let tiff = image.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff) else { return }
+        try? rep.representation(using: .png, properties: [:])?.write(
+            to: Support.folder.appendingPathComponent("e2e-\(name).png"))
+    }
+
+    /// Обложка-заглушка: ночной город из градиента и огней, без чужих картинок.
+    private static func sampleArtwork() -> NSImage {
+        let side: CGFloat = 600
+        let image = NSImage(size: CGSize(width: side, height: side))
+        image.lockFocus()
+        NSGradient(colors: [NSColor(red: 0.06, green: 0.04, blue: 0.12, alpha: 1),
+                            NSColor(red: 0.42, green: 0.08, blue: 0.30, alpha: 1),
+                            NSColor(red: 0.85, green: 0.35, blue: 0.15, alpha: 1)])?
+            .draw(in: CGRect(x: 0, y: 0, width: side, height: side), angle: -90)
+        var seed: UInt64 = 7
+        func next() -> CGFloat { seed = seed &* 6364136223846793005 &+ 1; return CGFloat(seed >> 33) / CGFloat(1 << 31) }
+        for _ in 0..<70 {
+            let r = 4 + next() * 22
+            NSColor(red: 1, green: 0.5 + next() * 0.4, blue: 0.3 + next() * 0.5, alpha: 0.25 + next() * 0.5).setFill()
+            NSBezierPath(ovalIn: CGRect(x: next() * side, y: next() * side * 0.7, width: r, height: r)).fill()
+        }
+        image.unlockFocus()
+        return image
+    }
+
     private static func scenario(vm: NotchViewModel) async {
         let config = ConfigStore.shared
 
@@ -83,6 +125,10 @@ enum E2E {
         check("agent flag back", vm.avatar.isEnabled && config.showAgent == true)
 
         // 4. Раскладка блокировки: обложка над плеером, всё выше зоны пароля.
+        // Подставной трек с обложкой: на машине проверки может ничего не играть.
+        vm.media.stageForE2E(
+            title: "Night Drive", artist: "Kira Sato", artwork: sampleArtwork(), duration: 211, position: 84)
+        await sleep(0.3)
         vm.lockScreen.showPreview()
         await sleep(0.6)
         guard let window = vm.lockScreen.previewWindow, let layout = vm.lockScreen.layout else {
@@ -96,12 +142,17 @@ enum E2E {
         await click(window, at: CGPoint(x: 20 + 23, y: window.frame.height - 14 - 23))
         await sleep(0.7)
         check("tap shows big cover", vm.lockScreen.cover.expanded && near(window.frame, layout.frame), "\(window.frame)")
+        check("cover is 260", layout.coverSide == LockScreenPolicy.maxCover, "cover \(layout.coverSide)")
+        check("pill widens to 380", layout.playerWidth(expanded: true) == LockScreenPolicy.expandedColumnWidth
+              && layout.collapsedFrame.width == LockScreenPolicy.columnWidth)
+        check("no thumbnail while expanded", !layout.showsThumbnail(expanded: vm.lockScreen.cover.expanded))
         shot(window, "cover")
         if let backdrop = vm.lockScreen.backdrop {
             check("backdrop fills the screen", near(backdrop.frame, layout.screen), "\(backdrop.frame)")
             check("backdrop never takes the mouse", backdrop.ignoresMouseEvents && !backdrop.canBecomeKey)
             check("backdrop is under the player", backdrop.level.rawValue < window.level.rawValue)
             shot(backdrop, "backdrop")
+            composite(backdrop: backdrop, card: window, name: "lock-expanded")
         } else {
             check("backdrop shown", false)
         }

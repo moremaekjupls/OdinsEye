@@ -30,14 +30,21 @@ struct LockControlsView: View {
     @ObservedObject private var config = ConfigStore.shared
     let layout: LockScreenPolicy.Layout
 
+    /// Маленькая и большая обложка один предмет: большая растёт из места маленькой.
+    @Namespace private var coverSpace
+
     private var pill: RoundedRectangle { RoundedRectangle(cornerRadius: 28, style: .continuous) }
-    private var coverShape: RoundedRectangle { RoundedRectangle(cornerRadius: 22, style: .continuous) }
+    private var coverShape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: LockScreenPolicy.coverRadius, style: .continuous)
+    }
 
     /// Пружина без отскока: обложка и таблетка движутся одним жестом и могут
     /// быть перехвачены на середине. Без анимации движения: короткое затухание.
     private var motion: Animation {
-        reduceMotion ? .easeOut(duration: 0.18) : .spring(response: 0.42, dampingFraction: 0.9)
+        reduceMotion ? .easeOut(duration: 0.18) : Theme.lockCover
     }
+
+    private var showsThumbnail: Bool { layout.showsThumbnail(expanded: cover.expanded) }
 
     private func toggleCover() {
         guard layout.coverSide > 0 else { return }
@@ -59,7 +66,7 @@ struct LockControlsView: View {
     var body: some View {
         VStack(spacing: LockScreenPolicy.gap) {
             if cover.expanded, layout.coverSide > 0 { bigCover }
-            player.frame(width: layout.playerWidth)
+            player.frame(width: layout.playerWidth(expanded: cover.expanded))
         }
         .padding(.top, topPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -77,12 +84,10 @@ struct LockControlsView: View {
     private var bigCover: some View {
         Button(action: toggleCover) { coverImage }
             .buttonStyle(PressScaleStyle(scale: 0.985))
-            .transition(
-                .scale(scale: 0.9, anchor: .bottomLeading)
-                    .combined(with: .modifier(
-                        active: CoverFocus(radius: reduceMotion ? 0 : Theme.revealBlur),
-                        identity: CoverFocus(radius: 0)))
-                    .combined(with: .opacity))
+            // Растёт из маленькой обложки в таблетке. С «Уменьшить движение»
+            // общей геометрии нет: обложка просто проявляется.
+            .modifier(SharedCover(id: "cover", space: coverSpace, enabled: !reduceMotion))
+            .transition(reduceMotion ? .opacity : .identity)
             .accessibilityLabel(localized("Close cover"))
     }
 
@@ -91,7 +96,7 @@ struct LockControlsView: View {
             .frame(width: layout.coverSide, height: layout.coverSide)
             .clipShape(coverShape)
             .overlay(coverShape.strokeBorder(Color.white.opacity(0.2), lineWidth: 1))
-            .shadow(color: .black.opacity(0.4), radius: 14, y: 8)
+            .shadow(color: .black.opacity(0.4), radius: 18, y: 10)
     }
 
     @ViewBuilder private var artworkImage: some View {
@@ -130,7 +135,8 @@ struct LockControlsView: View {
 
     private func header(_ position: TimeInterval) -> some View {
         HStack(alignment: .center, spacing: 12) {
-            thumbnail
+            // В раскрытом виде маленькой обложки нет: она стала большой сверху.
+            if showsThumbnail { thumbnail }
             ZStack(alignment: .leading) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(media.track?.title ?? "")
@@ -165,6 +171,8 @@ struct LockControlsView: View {
                 .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5))
         }
         .buttonStyle(PressScaleStyle(scale: 0.94))
+        .modifier(SharedCover(id: "cover", space: coverSpace, enabled: !reduceMotion))
+        .transition(reduceMotion ? .opacity : .identity)
         .accessibilityLabel(localized("Show full cover"))
     }
 
@@ -233,9 +241,18 @@ struct LockControlsView: View {
     }
 }
 
-private struct CoverFocus: ViewModifier {
-    let radius: CGFloat
-    func body(content: Content) -> some View { content.blur(radius: radius) }
+/// Общая геометрия маленькой и большой обложки. Выключается с «Уменьшить движение».
+private struct SharedCover: ViewModifier {
+    let id: String
+    let space: Namespace.ID
+    let enabled: Bool
+    func body(content: Content) -> some View {
+        if enabled {
+            content.matchedGeometryEffect(id: id, in: space)
+        } else {
+            content
+        }
+    }
 }
 
 /// Нажатие отвечает сразу, на касании: лёгкое сжатие и затемнение. Подсветки

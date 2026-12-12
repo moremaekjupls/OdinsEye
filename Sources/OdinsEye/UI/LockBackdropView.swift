@@ -10,15 +10,25 @@ import SwiftUI
 struct LockBackdropView: View {
     @ObservedObject var media: MediaController
     @State private var blurred: NSImage?
+    /// Меняется с каждой новой картинкой: старая и новая сменяются кроссфейдом.
+    @State private var generation = 0
+    @State private var screenWidth: CGFloat = 1470
 
     var body: some View {
         Color(white: 0.08)
             .overlay {
-                if let blurred {
-                    Image(nsImage: blurred).resizable().aspectRatio(contentMode: .fill)
+                ZStack {
+                    if let blurred {
+                        // Чуть крупнее экрана, как в макете: края размытия не видны.
+                        Image(nsImage: blurred).resizable().aspectRatio(contentMode: .fill)
+                            .scaleEffect(1.3)
+                            .id(generation)
+                            .transition(.opacity)
+                    }
                 }
+                .animation(Theme.lockBackdropSwap, value: generation)
             }
-            .overlay(Color.black.opacity(0.25))
+            .overlay(Color.black.opacity(LockScreenPolicy.backdropDim))
             .clipped()
             .mask(
                 LinearGradient(
@@ -32,18 +42,24 @@ struct LockBackdropView: View {
                     ],
                     startPoint: .top, endPoint: .bottom))
             .ignoresSafeArea()
-            .onAppear { blurred = Self.blur(media.artwork) }
-            .onChange(of: media.artwork) { _, image in blurred = Self.blur(image) }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { screenWidth = $0 }
+            .onAppear { update(media.artwork) }
+            .onChange(of: media.artwork) { _, image in update(image) }
+    }
+
+    private func update(_ image: NSImage?) {
+        blurred = Self.blur(image, sigma: LockScreenPolicy.backdropSigma(screenWidth: screenWidth))
+        generation += 1
     }
 
     /// Уменьшить до 200 pt и размыть: растянутой на экран картинке больше не нужно.
-    static func blur(_ image: NSImage?) -> NSImage? {
+    static func blur(_ image: NSImage?, sigma: CGFloat) -> NSImage? {
         guard let source = image?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
         var input = CIImage(cgImage: source)
-        let scale = 200 / max(input.extent.width, input.extent.height)
+        let scale = LockScreenPolicy.backdropThumb / max(input.extent.width, input.extent.height)
         input = input.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
         let output = input.clampedToExtent()
-            .applyingGaussianBlur(sigma: 14)
+            .applyingGaussianBlur(sigma: Double(sigma))
             .cropped(to: input.extent)
         guard let result = CIContext().createCGImage(output, from: input.extent) else { return nil }
         return NSImage(cgImage: result, size: input.extent.size)

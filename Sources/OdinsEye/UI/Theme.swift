@@ -27,6 +27,11 @@ enum Theme {
     static let press = Animation.easeOut(duration: 0.1)
     /// Switches settle without bouncing, like NSSwitch.
     static let toggle = Animation.spring(response: 0.25, dampingFraction: 1)
+    /// Обложка на блокировке растёт из маленькой и обратно (Figma 7b): медленнее
+    /// панели, потому что едет далеко, и без отскока.
+    static let lockCover = Animation.spring(response: 0.45, dampingFraction: 1)
+    /// Фон раскрытой обложки при смене трека.
+    static let lockBackdropSwap = Animation.easeInOut(duration: 0.4)
 
     // MARK: Shape
 

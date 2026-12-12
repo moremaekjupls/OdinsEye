@@ -236,10 +236,10 @@ private struct PanelBackground: View {
             if paints, glass, config.glass {
                 // Общее стекло с тёмным оттенком: текст панели белый и должен
                 // читаться на любых обоях, а кромка и размытие те же, что везде.
-                // С «Уменьшить прозрачность» поверхность сплошная того же
-                // цвета, и затемнение на ней не видно.
+                // Затемнение всегда чёрное, чтобы верх сливался с вырезом;
+                // цвет обложки живёт в слое под ним.
                 GlassSurface(shape: shape, color: base, tint: config.glassTint)
-                    .overlay(shape.fill(PanelGlassFade.gradient(base)).allowsHitTesting(false))
+                    .overlay(shape.fill(PanelGlassFade.gradient(.black)).allowsHitTesting(false))
             } else {
                 shape.fill(paints ? base : Color.clear)
             }

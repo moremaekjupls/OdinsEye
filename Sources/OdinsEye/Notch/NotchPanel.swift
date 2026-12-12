@@ -2,7 +2,7 @@ import AppKit
 import Combine
 
 /// Borderless, non-activating panel that lives above the menu bar on every space.
-final class NotchPanel: NSPanel {
+final class NotchPanel: ActiveLookingPanel {
     /// Off by default: taking key status dims the title bar of whatever the
     /// user is working in and stops their insertion point blinking, which is
     /// far too rude for a panel one merely hovers. The translate tab needs
@@ -116,13 +116,6 @@ final class NotchPanel: NSPanel {
         guard let action = editingAction(for: event), let responder = firstResponder else { return false }
         return responder.tryToPerform(action, with: self)
     }
-
-    // В неактивном окне macOS рисует вместо `glassEffect(.clear)` серую
-    // матовую заглушку, а чёлка ключевым окном не бывает. Методы закрытые:
-    // если macOS их уберёт, вернётся заглушка, больше ничего не сломается.
-    @objc(_hasActiveAppearance) private func looksActive() -> Bool { true }
-    @objc(_hasKeyAppearance) private func looksKey() -> Bool { true }
-    @objc(_hasMainAppearance) private func looksMain() -> Bool { true }
 
     init(contentRect: NSRect) {
         super.init(

@@ -315,7 +315,7 @@ private final class FirstMouseHostingView<Content: View>: NSHostingView<Content>
 
 /// Не берёт клавиатуру никогда, а мышь только если это окно с кнопками: всё,
 /// что на блокировке вводится, остаётся системным.
-private final class LockWindow: NSPanel {
+final class LockWindow: ActiveLookingPanel {
     init(contentRect: NSRect, interactive: Bool) {
         super.init(contentRect: contentRect, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         appearance = NSAppearance(named: .darkAqua)

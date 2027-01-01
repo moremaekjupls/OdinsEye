@@ -1,6 +1,4 @@
 /* Odin's Eye — English. The keys are the English text itself, so this table is a
-"Playback" = "Playback";
-"Pause Music When Video Starts" = "Pause Music When Video Starts";
    formality: it exists so the bundle declares English as a localisation, and so
    a phrase can be reworded here without touching the code. */
 
@@ -221,3 +219,6 @@
 "Start" = "Start";
 "Back" = "Back";
 "OK" = "OK";
+
+"Playback" = "Playback";
+"Pause Music When Video Starts" = "Pause Music When Video Starts";

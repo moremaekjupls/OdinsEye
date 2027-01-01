@@ -212,16 +212,22 @@ final class MediaController: ObservableObject {
         clear()
     }
 
-    func apply(_ snapshot: NowPlayingFeed.Snapshot) {
+    func apply(_ snapshot: NowPlayingFeed.Snapshot, now: Date = Date()) {
         guard !staged else { return }
         guard !snapshot.isEmpty else { return clear() }
 
         // Правило следит за источниками и при выключенном переключателе.
         if let player = pauseRule.playerToPause(
             bundle: snapshot.sourceBundle, pid: snapshot.sourcePID,
-            playing: snapshot.isPlaying || snapshot.rate > 0, now: Date()), pausesForOtherSources {
+            playing: snapshot.isPlaying || snapshot.rate > 0, now: now), pausesForOtherSources {
             NSLog("OdinsEye: pausing \(player.rawValue), another source started")
             pausePlayer(player)
+        }
+        // Второго отчёта не ждём до следующего опроса (2 с): просим сами.
+        if pauseRule.awaitsConfirmation {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+                MainActor.assumeIsolated { self?.feed.refresh() }
+            }
         }
 
         let key = "\(snapshot.title)|\(snapshot.artist)|\(snapshot.album)"

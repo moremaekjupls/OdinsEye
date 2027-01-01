@@ -11,7 +11,7 @@ enum GlassPreview {
     static func run(controller: NotchController, style: String) {
         guard ProcessInfo.processInfo.environment["ODINSEYE_SUPPORT_DIR"] != nil,
               let vm = controller.viewModel, let screen = NotchGeometry.notched()?.screen ?? NSScreen.main else { return }
-        // «light», «dark», «dark-island», «light-island», «dark-panel», «dark-ears», «dark-charge», «dark-low».
+        // «light», «dark», «dark-island», «light-island», «dark-panel», «dark-ears», «dark-charge», «dark-low», «dark-currency».
         // Суффикс «-glass» включает вид «Стекло», без него «Чёрный».
         let light = style.hasPrefix("light")
         let parts = style.split(separator: "-").map(String.init)
@@ -51,7 +51,8 @@ enum GlassPreview {
                 case "island":
                     controller.screenPanel?.stopPointerForPreview()
                     controller.screenPanel?.open(by: .hover)
-                case "panel":
+                case "panel", "currency":
+                    if mode == "currency" { vm.tab = .currency }
                     controller.screenPanel?.stopPointerForPreview()
                     controller.screenPanel?.open(by: .hover)
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {

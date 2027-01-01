@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Two editable amounts, source on the left and result on the right — the same
-/// shape as the translator, because both are "type on one side, read the
-/// other". Either side accepts a figure; the empty one follows.
+/// Two editable amounts in one row, source on the left and result on the right,
+/// and the same sum in three more currencies underneath. Either side of the
+/// pair accepts a figure; the empty one follows.
 struct CurrencyPane: View {
     @ObservedObject var currencies: CurrencyStore
     @Binding var wantsKeyboard: Bool
@@ -42,11 +42,10 @@ struct CurrencyPane: View {
     // MARK: - Converter
 
     private var converter: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .top, spacing: 8) {
-                amountColumn(
+        VStack(spacing: 10) {
+            HStack(spacing: 8) {
+                amountField(
                     code: currencies.sourceCode,
-                    name: currencies.name(for: currencies.sourceCode),
                     side: .source,
                     text: Binding(
                         get: { currencies.sourceText },
@@ -71,18 +70,22 @@ struct CurrencyPane: View {
                 }
                 .buttonStyle(.pressable)
                 .pointerStyle(.default)
-                .padding(.top, 28)
                 .help(localized("Swap currencies"))
 
-                amountColumn(
+                amountField(
                     code: currencies.targetCode,
-                    name: currencies.name(for: currencies.targetCode),
                     side: .target,
                     text: Binding(
                         get: { currencies.targetText },
                         set: { currencies.setTargetText($0) }
                     )
                 )
+            }
+
+            HStack(spacing: 8) {
+                ForEach(currencies.others) { other in
+                    otherTile(other)
+                }
             }
 
             if let failure = currencies.failure, currencies.rates.isEmpty {
@@ -92,64 +95,73 @@ struct CurrencyPane: View {
                     .lineLimit(2)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private func amountColumn(
-        code: String,
-        name: String,
-        side: Field,
-        text: Binding<String>
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+    /// Сумма и справа в том же поле код валюты, который открывает список.
+    private func amountField(code: String, side: Field, text: Binding<String>) -> some View {
+        HStack(spacing: 8) {
+            TextField("0", text: text)
+                .textFieldStyle(.plain)
+                .font(.system(size: 26, weight: .medium, design: .rounded).monospacedDigit())
+                .foregroundStyle(Theme.primary)
+                .tint(Theme.secondary)
+                .focused($focused, equals: side)
+                .onKeyPress(.escape) {
+                    text.wrappedValue = ""
+                    return .handled
+                }
+
             Button {
                 query = ""
                 picking = side == .source ? .source : .target
                 if wantsKeyboard { focused = .search }
             } label: {
-                HStack(spacing: 6) {
+                HStack(spacing: 4) {
                     Text(code.uppercased())
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Theme.primary)
-                    Text(name)
-                        .font(.panelCaption)
-                        .foregroundStyle(Theme.tertiary)
-                        .lineLimit(1)
-                    Spacer(minLength: 2)
                     // The same double chevron as a macOS pop-up button: it
                     // says "a list opens here", not "this drops down".
                     Image(systemName: "chevron.up.chevron.down")
-                        .font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(Theme.tertiary)
+                        .font(.system(size: 8, weight: .semibold))
                 }
-                .padding(.horizontal, 8)
-                .frame(height: 24)
-                .background(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(Theme.surface)
-                )
-                .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .foregroundStyle(Theme.secondary)
+                .frame(height: 28)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.pressable)
             .pointerStyle(.default)
-
-            TextField("0", text: text)
-            .textFieldStyle(.plain)
-            .font(.system(size: 28, weight: .medium, design: .rounded).monospacedDigit())
-            .foregroundStyle(Theme.primary)
-            .tint(Theme.secondary)
-            .focused($focused, equals: side)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .padding(10)
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Theme.surface)
-            )
-            .onKeyPress(.escape) {
-                text.wrappedValue = ""
-                return .handled
-            }
+            .fixedSize()
+            .help(currencies.name(for: code))
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(.horizontal, 12)
+        .frame(height: 54)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Theme.surface)
+        )
+    }
+
+    private func otherTile(_ other: CurrencyStore.Other) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(other.code.uppercased())
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Theme.tertiary)
+            Text(other.amount ?? "—")
+                .font(.system(size: 17, weight: .medium, design: .rounded).monospacedDigit())
+                .foregroundStyle(Theme.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        }
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: 54)
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(Theme.surfaceHover)
+        )
+        .help(currencies.name(for: other.code))
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: - Picker

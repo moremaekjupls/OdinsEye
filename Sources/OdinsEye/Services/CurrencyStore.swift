@@ -160,6 +160,34 @@ final class CurrencyStore: ObservableObject {
         currencies.first { $0.code == code }?.name ?? code.uppercased()
     }
 
+    // MARK: - Ещё три валюты
+
+    struct Other: Identifiable, Equatable {
+        let code: String
+        /// `nil`, когда считать не из чего.
+        let amount: String?
+        var id: String { code }
+    }
+
+    /// Сумы, евро, тенге; если одна из них уже в паре, на её место доллар или рубль.
+    static func otherCodes(source: String, target: String) -> [String] {
+        Array(["uzs", "eur", "kzt", "usd", "rub"].filter { $0 != source && $0 != target }.prefix(3))
+    }
+
+    static func others(
+        amountText: String, source: String, target: String, rateBase: String, rates: [String: Double]
+    ) -> [Other] {
+        let amount = rateBase == source ? parse(amountText) : nil
+        return otherCodes(source: source, target: target).map { code in
+            Other(code: code, amount: amount.flatMap { value in rates[code].map { format(value * $0) } })
+        }
+    }
+
+    var others: [Other] {
+        Self.others(
+            amountText: sourceText, source: sourceCode, target: targetCode, rateBase: rateBase, rates: rates)
+    }
+
     // MARK: - Networking
 
     private func bootstrap() async {

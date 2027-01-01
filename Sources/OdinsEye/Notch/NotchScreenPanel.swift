@@ -49,6 +49,9 @@ final class NotchScreenPanel {
         pointer.setInside(true)
     }
 
+    /// Для E2E: настоящий клик по окну чёлки.
+    var window: NSWindow? { panel }
+
     func close() {
         setOpen(false, by: .leave)
         pointer.setInside(false)
@@ -306,6 +309,14 @@ final class NotchScreenPanel {
             .sink { [weak self] _, _ in MainActor.assumeIsolated { self?.timerChanged() } }
             .store(in: &cancellables)
 
+        // Кнопку отпустили мимо панели: решение снова за курсором.
+        vm.$isMovingButton
+            .removeDuplicates()
+            .dropFirst()
+            .filter { !$0 }
+            .sink { [weak self] _ in MainActor.assumeIsolated { self?.scheduleCollapseIfPointerAway() } }
+            .store(in: &cancellables)
+
         // Pinning takes the keyboard, so Esc can let the panel go; unpinning
         // gives it back where no field needs it and hands the decision back to
         // the pointer. The value comes from the publisher: it fires before the
@@ -361,7 +372,7 @@ final class NotchScreenPanel {
     /// Whether the pin is holding the panel open.
     /// Закреплена вручную или ждёт ответа на запрос разрешения: пока он висит,
     /// Claude Code стоит, и панель не должна уйти из-под курсора.
-    private var holdsOpen: Bool { vm.isPinned || vm.agents.hasPending || vm.timer.isDone }
+    private var holdsOpen: Bool { vm.isPinned || vm.agents.hasPending || vm.timer.isDone || vm.isMovingButton }
 
     /// Hands the keyboard to the panel, or gives it back.
     private func setKeyboard(_ wants: Bool) {

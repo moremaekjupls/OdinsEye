@@ -29,6 +29,8 @@ final class ConfigStore: ObservableObject {
         var sounds = true
         var privacy: [String] = []
         var hiddenTabs: [String] = []
+        /// Кнопки панели, стоящие справа.
+        var rightButtons = RailLayout.defaultRight.sorted()
         var keepAwake = KeepAwakeConfig()
         /// Тексты песен во вкладке «Музыка» (запрос в lrclib.net).
         var lyrics = true
@@ -79,6 +81,7 @@ final class ConfigStore: ObservableObject {
             sounds = try c.decodeIfPresent(Bool.self, forKey: .sounds) ?? d.sounds
             privacy = try c.decodeIfPresent([String].self, forKey: .privacy) ?? d.privacy
             hiddenTabs = try c.decodeIfPresent([String].self, forKey: .hiddenTabs) ?? d.hiddenTabs
+            rightButtons = try c.decodeIfPresent([String].self, forKey: .rightButtons) ?? d.rightButtons
             keepAwake = try c.decodeIfPresent(KeepAwakeConfig.self, forKey: .keepAwake) ?? d.keepAwake
             lyrics = try c.decodeIfPresent(Bool.self, forKey: .lyrics) ?? d.lyrics
             hideFromCapture = try c.decodeIfPresent(Bool.self, forKey: .hideFromCapture) ?? d.hideFromCapture
@@ -184,6 +187,11 @@ final class ConfigStore: ObservableObject {
     var privacy: [String] {
         get { value.privacy }
         set { value.privacy = newValue; persist() }
+    }
+
+    var rightButtons: [String] {
+        get { value.rightButtons }
+        set { value.rightButtons = newValue; persist() }
     }
 
     /// Last chosen "Не спать" duration. Remembered, never resumed: the mode

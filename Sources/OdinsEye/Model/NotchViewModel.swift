@@ -91,6 +91,21 @@ final class NotchViewModel: ObservableObject {
         for tab in Tab.allCases where tab.canHide { setVisible(tab, !off.contains(tab.rawValue)) }
     }
 
+    // MARK: - Стороны кнопок
+
+    @Published private(set) var rightButtons = Set(ConfigStore.shared.rightButtons)
+    /// Зажатую кнопку тащат: панель не сворачивается, наведение не переключает вкладки.
+    @Published var isMovingButton = false
+
+    var columns: (left: [String], right: [String]) {
+        RailLayout.columns(tabs: rail.map(\.rawValue), right: rightButtons)
+    }
+
+    func moveButton(_ id: String, to side: RailSide) {
+        rightButtons = RailLayout.moving(id, to: side, in: rightButtons)
+        ConfigStore.shared.rightButtons = rightButtons.sorted()
+    }
+
     /// The rail as it stands with the switches applied.
     var rail: [Tab] { Tab.rail.filter(isVisible) }
 

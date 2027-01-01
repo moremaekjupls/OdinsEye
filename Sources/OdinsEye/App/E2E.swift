@@ -27,6 +27,7 @@ enum E2E {
         Task { @MainActor in
             await scenario(vm: vm)
             await driftClick()
+            await holdToMove()
             await island(vm: vm, controller: controller)
             let data = (try? JSONEncoder().encode(checks)) ?? Data()
             try? data.write(to: URL(fileURLWithPath: reportPath))
@@ -113,6 +114,92 @@ enum E2E {
         try? rep.representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("e2e-\(name).png"))
     }
 
+    /// Кнопка колонки на пробном окне: клик с дрожанием жмёт, удержание
+    /// поднимает и отдаёт точку отпускания, ничего не нажимая.
+    private static func holdToMove() async {
+        final class Hits { var taps = 0, lifts = 0; var drop: CGPoint? }
+        let hits = Hits()
+        let window = NSPanel(
+            contentRect: NSRect(x: 200, y: 200, width: 300, height: 100),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.contentView = NSHostingView(
+            rootView: Button { hits.taps += 1 } label: {
+                Image(systemName: "pin").frame(width: 40, height: 40).contentShape(Rectangle())
+            }
+            .buttonStyle(HoldToMoveStyle(
+                onLift: { _ in hits.lifts += 1 }, onMove: { _ in }, onDrop: { hits.drop = $0 }))
+            .frame(width: 300, height: 100, alignment: .leading)
+            .coordinateSpace(name: HoldToMoveStyle.space))
+        window.orderFrontRegardless()
+        await sleep(0.5)
+        func send(_ type: NSEvent.EventType, _ x: CGFloat) async {
+            if let event = NSEvent.mouseEvent(
+                with: type, location: CGPoint(x: x, y: 50), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 0, clickCount: 1, pressure: 1) {
+                window.sendEvent(event)
+            }
+            await sleep(0.08)
+        }
+        await send(.leftMouseDown, 20)
+        await send(.leftMouseDragged, 23)
+        await send(.leftMouseUp, 23)
+        await sleep(0.5)
+        check("rail click with drift presses", hits.taps == 1 && hits.lifts == 0, "\(hits.taps) \(hits.lifts)")
+        await send(.leftMouseDown, 20)
+        await sleep(0.6)
+        await send(.leftMouseDragged, 260)
+        await send(.leftMouseUp, 260)
+        await sleep(0.2)
+        check("hold lifts and drops without pressing",
+              hits.taps == 1 && hits.lifts == 1 && abs((hits.drop?.x ?? 0) - 260) < 2,
+              "\(hits.taps) \(hits.lifts) \(String(describing: hits.drop))")
+        await send(.leftMouseDown, 20)
+        await sleep(0.6)
+        await send(.leftMouseUp, 20)
+        await sleep(0.2)
+        check("hold released in place presses nothing", hits.taps == 1 && hits.lifts == 2, "\(hits.taps)")
+        window.orderOut(nil)
+    }
+
+    /// Таймер на чёлке: отсчёт в ушках, «Время вышло», настоящий клик по OK.
+    private static func countdown(vm: NotchViewModel, screen: NotchScreenPanel) async {
+        let state = screen.state
+        vm.timer.start(seconds: 2)
+        await sleep(0.5)
+        check("timer takes the ears", vm.ears.content == .timer(cover: false), "\(String(describing: vm.ears.content))")
+        await sleep(2.2)
+        check("time's up opens the island",
+              state.level == .island && state.bodySize == IslandPolicy.timerDoneSize, "\(state.level) \(state.bodySize)")
+        // Настоящий запрос разрешения; ответ уходит в трубу, а не хуку.
+        var fds: [Int32] = [0, 0]
+        pipe(&fds)
+        let request = #"{"hook_event_name":"PermissionRequest","session_id":"e2e","cwd":"/tmp/e2e","tool_name":"Bash","tool_input":{"command":"ls"}}"#
+        vm.agents.receive(Data(request.utf8), reply: AgentReply(fd: fds[1]))
+        await sleep(0.8)
+        check("agent request takes over", vm.agents.hasPending && state.level == .panel, "\(state.level)")
+        if let item = vm.agents.pending.first { vm.agents.respond(to: item, .deny) }
+        close(fds[0])
+        await sleep(0.8)
+        check("the alert survives an agent request", vm.timer.isDone)
+        screen.close()
+        await sleep(0.8)
+        screen.open(by: .hover)
+        await sleep(0.8)
+        check("hover brings the alert back", state.level == .island, "\(state.level)")
+        // OK: капсула 56×28, в 18 pt от правого и 12 pt от нижнего края острова.
+        if let window = screen.window {
+            let point = CGPoint(
+                x: window.frame.width / 2 + IslandPolicy.timerDoneSize.width / 2 - 18 - 28,
+                y: window.frame.height - IslandPolicy.timerDoneSize.height + 12
+                    + (IslandPolicy.timerDoneSize.height - screen.geometry.notchSize.height - 12) / 2)
+            window.ignoresMouseEvents = false
+            await click(window, at: point)
+        }
+        await sleep(0.8)
+        check("OK closes the alert", !vm.timer.isDone && state.level == .closed, "\(state.level) \(vm.timer.phase)")
+    }
+
     /// 5. Остров B: наведение при музыке даёт остров 320×170, раскрытие панель
     /// 620×208, без музыки наведение сразу панель. Только на Mac с вырезом.
     private static func island(vm: NotchViewModel, controller: NotchController) async {
@@ -161,7 +248,37 @@ enum E2E {
                   && abs(state.bodySize.width - (screen.geometry.notchSize.width + 2 * MusicEarsPolicy.earWidth)) < 0.5,
               "\(state.bodySize)")
         vm.media.clearStageForE2E()
+        await sleep(0.4)
+        await countdown(vm: vm, screen: screen)
+        vm.moveButton("agents", to: .right)
+        check("a moved button is saved", ConfigStore(file: ConfigStore.file).rightButtons.contains("agents"))
+        vm.moveButton("agents", to: .left)
         screen.open(by: .hover)
+        await sleep(0.8)
+        // Настоящее перетаскивание по открытой панели: «Сессии» (второй значок
+        // слева) зажать и отпустить у правого края.
+        if let window = screen.window {
+            let size = IslandPolicy.panelSize
+            let icon = screen.geometry.railIconHeight(count: 6)
+            let step = icon + NotchGeometry.railSpacing
+            let inset = (screen.geometry.standardContentHeight - (6 * step - NotchGeometry.railSpacing)) / 2
+            let y = window.frame.height - screen.geometry.notchSize.height - inset - step - icon / 2
+            let from = CGPoint(x: window.frame.width / 2 - size.width / 2 + 29, y: y)
+            let to = CGPoint(x: window.frame.width / 2 + size.width / 2 - 29, y: y)
+            window.ignoresMouseEvents = false
+            for (type, point, pause) in [(NSEvent.EventType.leftMouseDown, from, 0.6), (.leftMouseDragged, to, 0.2), (.leftMouseUp, to, 0.4)] {
+                if let event = NSEvent.mouseEvent(
+                    with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) {
+                    window.sendEvent(event)
+                }
+                await sleep(pause)
+            }
+            check("held button moves to the other side",
+                  vm.rightButtons.contains("agents") && !vm.isMovingButton, "\(vm.rightButtons.sorted())")
+            vm.moveButton("agents", to: .left)
+        }
+        await sleep(0.4)
         await sleep(0.6)
         check("hover without music opens the panel", state.level == .panel, "\(state.level)")
         screen.close()

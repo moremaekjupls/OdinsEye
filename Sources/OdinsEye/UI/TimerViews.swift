@@ -54,6 +54,8 @@ struct TimerPane: View {
                 .padding(.horizontal, 14)
             }
         }
+        // Толщина кольца выходит за круг: без отступа панель её срезает.
+        .padding(4)
         .frame(width: 128, height: 128)
     }
 

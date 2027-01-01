@@ -33,15 +33,13 @@ struct NotchGeometry {
         expandedSize.height - notchSize.height - Self.bodyBottomPadding
     }
 
-    /// Height each rail icon gets. A ceiling, not a constant: six icons at
-    /// the full 24 pt plus the five 4 pt gaps between them is 164 pt, and
-    /// the body only has `standardContentHeight` left to give the rail once
-    /// the header — the notch itself — and the padding beneath are taken out
-    /// of the fixed 208. Rounded down rather than to the nearest point: a
-    /// rail that asks for more than it is given should visibly yield, not
-    /// overflow by a fraction that clips it.
-    var railIconHeight: CGFloat {
-        let icons = CGFloat(NotchViewModel.Tab.rail.count)
+    /// Height each button in a side column gets, by how many stand in the fuller
+    /// column. A ceiling, not a constant: six at the full 24 pt plus the gaps is
+    /// 164 pt, and the body only has `standardContentHeight` to give. Rounded
+    /// down: a column that asks for more should yield, not clip. Seven or eight
+    /// on one side get smaller.
+    func railIconHeight(count: Int) -> CGFloat {
+        let icons = CGFloat(max(count, 6))
         let ceiling = (standardContentHeight - (icons - 1) * Self.railSpacing) / icons
         return min(24, ceiling).rounded(.down)
     }

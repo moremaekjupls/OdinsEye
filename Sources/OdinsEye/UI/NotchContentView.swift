@@ -12,6 +12,9 @@ struct NotchContentView: View {
     /// Вид «Стекло»: тексту нужна мягкая тень.
     @ObservedObject private var config = ConfigStore.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Кнопка, которую держат и тащат на другую сторону.
+    @State private var moving: (id: String, point: CGPoint)?
+    @State private var contentSize = CGSize.zero
 
     private var isOpen: Bool { panel.isActive }
     /// Открыт остров-плеер, а не панель с вкладками.
@@ -167,16 +170,57 @@ struct NotchContentView: View {
     // MARK: - Body
 
     private var content: some View {
-        HStack(spacing: 14) {
-            Rail(vm: vm, panel: panel, tabs: vm.rail)
+        let columns = vm.columns
+        let height = panel.geometry.railIconHeight(count: max(columns.left.count, columns.right.count))
+        return HStack(spacing: 14) {
+            column(columns.left, height: height, alignment: .center)
             panes
-            PanelControls(vm: vm, panel: panel)
+            column(columns.right, height: height, alignment: .top)
         }
         .padding(.horizontal, 14)
         // The body's height is measured from this same number, so the two
         // cannot drift apart into a rail that does not fit.
         .padding(.bottom, NotchGeometry.bodyBottomPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .coordinateSpace(name: HoldToMoveStyle.space)
+        // Поднятая кнопка рисуется поверх всей панели.
+        .overlay(alignment: .topLeading) { lifted }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { contentSize = $0 }
+        .onDisappear { drop(nil) }
+    }
+
+    private func column(_ items: [String], height: CGFloat, alignment: Alignment) -> some View {
+        RailColumn(
+            vm: vm, panel: panel, items: items, iconHeight: height, alignment: alignment,
+            onLift: { id, point in
+                moving = (id, point)
+                vm.isMovingButton = true
+            },
+            onMove: { point in moving?.point = point },
+            onDrop: { point in drop(point) })
+    }
+
+    @ViewBuilder
+    private var lifted: some View {
+        if let moving {
+            Image(systemName: NotchViewModel.Tab(rawValue: moving.id)?.symbol ?? "pin")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 34, height: 28)
+                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.surfaceHover))
+                .shadow(color: .black.opacity(0.6), radius: 8, y: 3)
+                .position(moving.point)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private func drop(_ point: CGPoint?) {
+        guard let id = moving?.id else { return }
+        moving = nil
+        if let point, let side = RailLayout.side(at: point, in: contentSize) {
+            withAnimation(Theme.contentAnimation) { vm.moveButton(id, to: side) }
+        }
+        vm.isMovingButton = false
     }
 
     private var panes: some View {
@@ -329,10 +373,18 @@ private struct CurrencyRateDate: View {
 /// milliseconds, while one that came to choose stays put. The same dwell
 /// threshold is what separates "the mouse was flung across the top of the
 /// screen" from "the mouse came to the notch" in `PointerWatcher`.
-private struct Rail: View {
+private struct RailColumn: View {
     @ObservedObject var vm: NotchViewModel
     @ObservedObject var panel: PanelState
-    let tabs: [NotchViewModel.Tab]
+    /// Идентификаторы кнопок колонки: вкладки и булавка.
+    let items: [String]
+    let iconHeight: CGFloat
+    /// Справа кнопки стоят сверху, как раньше булавка.
+    let alignment: Alignment
+    let onLift: (String, CGPoint) -> Void
+    let onMove: (CGPoint) -> Void
+    let onDrop: (CGPoint?) -> Void
+    @State private var pinHovered = false
 
     @State private var hovered: NotchViewModel.Tab?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -346,43 +398,18 @@ private struct Rail: View {
 
     var body: some View {
         VStack(spacing: NotchGeometry.railSpacing) {
-            ForEach(tabs) { tab in
-                Button {
-                    panel.select(tab)
-                } label: {
-                    Image(systemName: tab.symbol)
-                        .font(.system(size: 12, weight: .medium))
-                        .frame(width: 30, height: panel.geometry.railIconHeight)
-                        .background {
-                            if vm.tab == tab {
-                                LiquidLens(stretched: lensStretched)
-                                    .matchedGeometryEffect(id: "selection", in: lens)
-                            } else if hovered == tab {
-                                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                    .fill(Theme.surface)
-                            }
-                        }
-                        .foregroundStyle(vm.tab == tab ? Color.white : (hovered == tab ? Theme.secondary : Theme.tertiary))
-                        .overlay(alignment: .topTrailing) { badge(for: tab) }
-                        .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                }
-                // Highlight, not growth: macOS marks the item under the pointer
-                // with its background, and icons that swell on hover read as a
-                // web page.
-                .buttonStyle(.pressable)
-                .help(tab.title)
-                .onHover { inside in
-                    if inside {
-                        hovered = tab
-                    } else if hovered == tab {
-                        hovered = nil
-                    }
+            ForEach(items, id: \.self) { id in
+                if let tab = NotchViewModel.Tab(rawValue: id) {
+                    tabButton(tab)
+                } else {
+                    pinButton
                 }
             }
         }
         .frame(width: 30)
-        .frame(height: panel.geometry.standardContentHeight, alignment: .center)
+        .frame(height: panel.geometry.standardContentHeight, alignment: alignment)
         .animation(Theme.contentAnimation, value: hovered)
+        .animation(Theme.contentAnimation, value: vm.isPinned)
         .onChange(of: vm.tab) {
             guard !reduceMotion else { return }
             withAnimation(.spring(response: 0.18, dampingFraction: 0.9)) { lensStretched = true }
@@ -393,11 +420,69 @@ private struct Rail: View {
         // Moving to another icon cancels the pending switch along with the
         // task, so only the icon actually rested on ever wins.
         .task(id: hovered) {
-            guard let hovered, hovered != vm.tab else { return }
+            guard let hovered, hovered != vm.tab, !vm.isMovingButton else { return }
             try? await Task.sleep(for: dwell)
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, !vm.isMovingButton else { return }
             panel.select(hovered)
         }
+    }
+
+    private func style(_ id: String) -> HoldToMoveStyle {
+        HoldToMoveStyle(onLift: { onLift(id, $0) }, onMove: onMove, onDrop: onDrop)
+    }
+
+    private func tabButton(_ tab: NotchViewModel.Tab) -> some View {
+        Button {
+            panel.select(tab)
+        } label: {
+            Image(systemName: tab.symbol)
+                .font(.system(size: 12, weight: .medium))
+                .frame(width: 30, height: iconHeight)
+                .background {
+                    if vm.tab == tab {
+                        LiquidLens(stretched: lensStretched)
+                            .matchedGeometryEffect(id: "selection", in: lens)
+                    } else if hovered == tab {
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(Theme.surface)
+                    }
+                }
+                .foregroundStyle(vm.tab == tab ? Color.white : (hovered == tab ? Theme.secondary : Theme.tertiary))
+                .overlay(alignment: .topTrailing) { badge(for: tab) }
+                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        }
+        // Highlight, not growth: macOS marks the item under the pointer with
+        // its background, and icons that swell on hover read as a web page.
+        .buttonStyle(style(tab.rawValue))
+        .help(tab.title)
+        .onHover { inside in
+            if inside {
+                hovered = tab
+            } else if hovered == tab {
+                hovered = nil
+            }
+        }
+    }
+
+    /// Булавка: не вкладка, а переключатель, горит, пока включена.
+    private var pinButton: some View {
+        Button {
+            vm.isPinned.toggle()
+        } label: {
+            Image(systemName: vm.isPinned ? "pin.fill" : "pin")
+                .font(.system(size: 12, weight: .medium))
+                .frame(width: 30, height: iconHeight)
+                .background(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(vm.isPinned ? Theme.surfaceHover : (pinHovered ? Theme.surface : .clear))
+                )
+                .foregroundStyle(vm.isPinned ? Color.white : (pinHovered ? Theme.secondary : Theme.tertiary))
+                .contentTransition(.symbolEffect(.replace))
+                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        }
+        .buttonStyle(style(RailLayout.pin))
+        .help(vm.isPinned ? localized("Unpin Panel (Esc)") : localized("Pin Panel"))
+        .onHover { pinHovered = $0 }
     }
 
     /// Точка на значке «Сессий»: оранжевая, если кто-то ждёт, синяя, если
@@ -410,51 +495,3 @@ private struct Rail: View {
     }
 }
 
-/// The panel's own switches, in the column the notes used to open: the pin
-/// and "Не спать". Same size and look as a rail icon, but toggles rather than
-/// tabs — lit while on.
-private struct PanelControls: View {
-    @ObservedObject var vm: NotchViewModel
-    @ObservedObject var panel: PanelState
-    @State private var hovered: String?
-
-    var body: some View {
-        VStack(spacing: NotchGeometry.railSpacing) {
-            control(
-                id: "pin",
-                symbol: vm.isPinned ? "pin.fill" : "pin",
-                isOn: vm.isPinned,
-                help: vm.isPinned ? localized("Unpin Panel (Esc)") : localized("Pin Panel")
-            ) {
-                vm.isPinned.toggle()
-            }
-
-            Spacer(minLength: 0)
-        }
-        .frame(width: 30)
-        .frame(height: panel.geometry.standardContentHeight, alignment: .top)
-        .animation(Theme.contentAnimation, value: vm.isPinned)
-    }
-
-    /// `id` rather than the symbol for hover: the symbol changes on click, and
-    /// the highlight must not drop off the button still under the pointer.
-    private func control(id: String, symbol: String, isOn: Bool, help: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 12, weight: .medium))
-                .frame(width: 30, height: panel.geometry.railIconHeight)
-                .background(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(isOn ? Theme.surfaceHover : (hovered == id ? Theme.surface : .clear))
-                )
-                .foregroundStyle(isOn ? Color.white : (hovered == id ? Theme.secondary : Theme.tertiary))
-                .contentTransition(.symbolEffect(.replace))
-                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-        }
-        .buttonStyle(.pressable)
-        .onHover { inside in
-            if inside { hovered = id } else if hovered == id { hovered = nil }
-        }
-        .help(help)
-    }
-}

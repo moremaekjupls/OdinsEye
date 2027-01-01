@@ -11,7 +11,7 @@ enum GlassPreview {
     static func run(controller: NotchController, style: String) {
         guard ProcessInfo.processInfo.environment["ODINSEYE_SUPPORT_DIR"] != nil,
               let vm = controller.viewModel, let screen = NotchGeometry.notched()?.screen ?? NSScreen.main else { return }
-        // «light», «dark», «dark-island», «light-island», «dark-panel», «dark-ears», «dark-charge», «dark-low», «dark-currency».
+        // «light», «dark», «dark-island», «light-island», «dark-panel», «dark-ears», «dark-charge», «dark-low», «dark-currency», «dark-timer», «dark-counting», «dark-alert», «dark-moved».
         // Суффикс «-glass» включает вид «Стекло», без него «Чёрный».
         let light = style.hasPrefix("light")
         let parts = style.split(separator: "-").map(String.init)
@@ -51,8 +51,16 @@ enum GlassPreview {
                 case "island":
                     controller.screenPanel?.stopPointerForPreview()
                     controller.screenPanel?.open(by: .hover)
-                case "panel", "currency":
+                case "counting":
+                    controller.screenPanel?.stopPointerForPreview()
+                    vm.timer.start(minutes: 18)
+                case "alert":
+                    controller.screenPanel?.stopPointerForPreview()
+                    vm.timer.start(seconds: 0.2)
+                case "panel", "currency", "timer", "moved":
                     if mode == "currency" { vm.tab = .currency }
+                    if mode == "timer" { vm.tab = .timer }
+                    if mode == "moved" { vm.moveButton("shelf", to: .right) }
                     controller.screenPanel?.stopPointerForPreview()
                     controller.screenPanel?.open(by: .hover)
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {

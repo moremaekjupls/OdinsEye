@@ -170,7 +170,7 @@ jobs:
         # upload-artifact: тот теряет права на исполняемый файл.
         run: ditto -c -k --keepParent build/OdinsEye.app build/OdinsEye.zip
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: OdinsEye-${{ matrix.os }}
           path: build/OdinsEye.zip

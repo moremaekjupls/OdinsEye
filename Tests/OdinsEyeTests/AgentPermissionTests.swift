@@ -243,8 +243,14 @@ struct AgentPermissionRoundTripTests {
         return exited
     }
 
+    /// Ждёт по часам, а не по числу тиков: тесты идут параллельно и занимают
+    /// главный поток, так что «25 мс» длятся и полсекунды, а на машине сборки
+    /// дольше. Десять секунд — столько же ждёт сам `nc` (`-w10`).
     private static func waitForCard(_ store: AgentSessionStore) async {
-        for _ in 0..<60 where store.pending.isEmpty { try? await Task.sleep(for: .milliseconds(25)) }
+        let deadline = ContinuousClock.now + .seconds(10)
+        while store.pending.isEmpty, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(25))
+        }
     }
 
     @Test func allowIsPrintedOnTheHooksStdout() async throws {
@@ -255,7 +261,7 @@ struct AgentPermissionRoundTripTests {
 
         let (process, output) = try Self.startHook(path)
         await Self.waitForCard(store)
-        try #require(store.pending.count == 1)
+        try #require(store.pending.count == 1, "no card; nc still running: \(process.isRunning)")
         #expect(store.pending[0].detail == "ls")
         store.respond(to: store.pending[0], .allow)
 
@@ -275,7 +281,8 @@ struct AgentPermissionRoundTripTests {
 
         let (process, output) = try Self.startHook(path)
         await Self.waitForCard(store)
-        try #require(store.pending.count == 1)
+        // `nc` уже вышел без карточки — значит, сервер потерял сообщение.
+        try #require(store.pending.count == 1, "no card; nc still running: \(process.isRunning)")
         store.stop()
 
         let exited = await Self.finish(process)

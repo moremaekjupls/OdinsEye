@@ -44,6 +44,12 @@ final class MediaController: ObservableObject {
     /// both skip fine.
     @Published private(set) var canSkip = true
 
+    /// Переключатель «Пауза музыки при видео».
+    var pausesForOtherSources = ConfigStore.shared.pauseMusicForVideo
+    /// Заменяется в тестах, чтобы не трогать настоящий плеер.
+    var pausePlayer: (PlayerApp) -> Void = { PlayerBridge.pause($0) }
+    private var pauseRule = PauseForOtherSources()
+
     private let feed = NowPlayingFeed()
     private var feedAvailable = true
 
@@ -206,9 +212,17 @@ final class MediaController: ObservableObject {
         clear()
     }
 
-    private func apply(_ snapshot: NowPlayingFeed.Snapshot) {
+    func apply(_ snapshot: NowPlayingFeed.Snapshot) {
         guard !staged else { return }
         guard !snapshot.isEmpty else { return clear() }
+
+        // Правило следит за источниками и при выключенном переключателе.
+        if let player = pauseRule.playerToPause(
+            bundle: snapshot.sourceBundle, pid: snapshot.sourcePID,
+            playing: snapshot.isPlaying || snapshot.rate > 0, now: Date()), pausesForOtherSources {
+            NSLog("OdinsEye: pausing \(player.rawValue), another source started")
+            pausePlayer(player)
+        }
 
         let key = "\(snapshot.title)|\(snapshot.artist)|\(snapshot.album)"
         // Another track is another question: an expectation about the old

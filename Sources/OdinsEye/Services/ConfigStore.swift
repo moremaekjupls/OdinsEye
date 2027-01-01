@@ -34,6 +34,7 @@ final class ConfigStore: ObservableObject {
         var keepAwake = KeepAwakeConfig()
         /// Тексты песен во вкладке «Музыка» (запрос в lrclib.net).
         var lyrics = true
+        var pauseMusicForVideo = true
         /// Панель и Peeky не попадают в запись и скриншоты экрана.
         var hideFromCapture = false
         /// Лёгкий отклик тачпада при открытии панели и смене вкладки.
@@ -84,6 +85,7 @@ final class ConfigStore: ObservableObject {
             rightButtons = try c.decodeIfPresent([String].self, forKey: .rightButtons) ?? d.rightButtons
             keepAwake = try c.decodeIfPresent(KeepAwakeConfig.self, forKey: .keepAwake) ?? d.keepAwake
             lyrics = try c.decodeIfPresent(Bool.self, forKey: .lyrics) ?? d.lyrics
+            pauseMusicForVideo = try c.decodeIfPresent(Bool.self, forKey: .pauseMusicForVideo) ?? d.pauseMusicForVideo
             hideFromCapture = try c.decodeIfPresent(Bool.self, forKey: .hideFromCapture) ?? d.hideFromCapture
             haptics = try c.decodeIfPresent(Bool.self, forKey: .haptics) ?? d.haptics
             glass = try c.decodeIfPresent(Bool.self, forKey: .glass) ?? d.glass
@@ -209,6 +211,11 @@ final class ConfigStore: ObservableObject {
 
     /// Тексты песен. Включены по умолчанию; название, исполнитель, альбом и
     /// длительность трека уходят в lrclib.net, пока панель открыта на «Музыке».
+    var pauseMusicForVideo: Bool {
+        get { value.pauseMusicForVideo }
+        set { value.pauseMusicForVideo = newValue; persist() }
+    }
+
     var lyrics: Bool {
         get { value.lyrics }
         set { value.lyrics = newValue; persist() }

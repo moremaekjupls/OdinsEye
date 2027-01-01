@@ -87,6 +87,8 @@ enum PlayerBridge {
     // MARK: - Transport
 
     static func playPause(_ app: PlayerApp) { command("playpause", on: app) }
+    /// Именно пауза: `playpause` при повторе включил бы обратно.
+    static func pause(_ app: PlayerApp) { command("pause", on: app) }
     static func next(_ app: PlayerApp) { command("next track", on: app) }
     static func previous(_ app: PlayerApp) {
         // Spotify's `previous track` restarts the current song first, matching

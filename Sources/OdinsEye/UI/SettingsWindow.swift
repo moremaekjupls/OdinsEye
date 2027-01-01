@@ -482,6 +482,9 @@ private struct SettingsPageView: View {
                 isOn: Binding(get: { vm.lyrics.isEnabled }, set: { vm.lyrics.setEnabled($0) })
             )
         }
+        Card(localized("Playback")) {
+            ToggleRow(title: localized("Pause Music When Video Starts"), isOn: $vm.pausesMusicForVideo)
+        }
         Card(localized("Color")) {
             ToggleRow(title: localized("Match Song Color"), isOn: flag(\.matchSongColor))
             if config.matchSongColor {
@@ -756,6 +759,7 @@ private struct SettingsPageView: View {
             ActionRow(title: localized("Reset to Defaults"), destructive: true) {
                 if let normal = SettingsProfile.builtIn.first { vm.apply(normal) }
                 vm.resetButtonSides()
+                vm.pausesMusicForVideo = true
             }
         }
     }

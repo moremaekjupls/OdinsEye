@@ -21,6 +21,7 @@ final class NowPlayingFeed {
         var source: String?
         /// Идентификатор того же приложения: по названию Music не отличить от «Музыки».
         var sourceBundle: String?
+        var sourcePID: Int?
         /// Command codes the player offers right now, or nil when the helper
         /// could not ask. Nil means unknown, not none — a browser tab with a
         /// single video offers no skip commands at all, and that is worth
@@ -239,6 +240,7 @@ final class NowPlayingFeed {
             let app = NSRunningApplication(processIdentifier: pid_t(pid))
             snapshot.source = app?.localizedName
             snapshot.sourceBundle = app?.bundleIdentifier
+            snapshot.sourcePID = pid
         }
         if let codes = object["commands"] as? [Int] {
             snapshot.commands = Set(codes)

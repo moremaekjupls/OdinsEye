@@ -106,6 +106,13 @@ final class NotchViewModel: ObservableObject {
         ConfigStore.shared.rightButtons = rightButtons.sorted()
     }
 
+    @Published var pausesMusicForVideo = ConfigStore.shared.pauseMusicForVideo {
+        didSet {
+            media.pausesForOtherSources = pausesMusicForVideo
+            ConfigStore.shared.pauseMusicForVideo = pausesMusicForVideo
+        }
+    }
+
     /// «Сбросить настройки»: кнопки возвращаются на свои стороны.
     func resetButtonSides() {
         rightButtons = RailLayout.defaultRight

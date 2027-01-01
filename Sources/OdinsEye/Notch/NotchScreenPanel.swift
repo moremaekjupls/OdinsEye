@@ -110,7 +110,7 @@ final class NotchScreenPanel {
         let root = NotchRootView(frame: CGRect(origin: .zero, size: geometry.windowSize))
         root.autoresizingMask = [.width, .height]
 
-        let hosting = NSHostingView(rootView: NotchContentView(vm: vm, panel: state, ears: vm.ears))
+        let hosting = NSHostingView(rootView: NotchContentView(vm: vm, panel: state, ears: vm.ears, charge: vm.charge))
         hosting.frame = root.bounds
         hosting.autoresizingMask = [.width, .height]
         if #available(macOS 14.0, *) {
@@ -183,15 +183,15 @@ final class NotchScreenPanel {
             guard entered else { return }
             self?.vm.avatar.greet()
         }
-        // Ушки у выреза: музыкальные (36 pt) или Peeky (48 pt). Постоявший на
+        // Ушки у выреза: зарядка (52 pt), музыка (36 pt) или Peeky (48 pt). Постоявший на
         // них курсор раскрывает чёлку.
-        Publishers.CombineLatest(vm.avatar.$isPresent, vm.ears.$isShown)
+        Publishers.CombineLatest3(vm.avatar.$isPresent, vm.ears.$isShown, vm.charge.$current)
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _, _ in
+            .sink { [weak self] _, _, _ in
                 MainActor.assumeIsolated {
                     guard let self else { return }
-                    if self.vm.ears.isShown {
-                        self.pointer.earRect = self.geometry.earRect(earWidth: MusicEarsPolicy.earWidth)
+                    if let width = ChargePolicy.earWidth(charge: self.vm.charge.current, music: self.vm.ears.isShown) {
+                        self.pointer.earRect = self.geometry.earRect(earWidth: width)
                     } else if self.vm.avatar.isPresent {
                         self.pointer.earRect = self.geometry.earRect(earWidth: AvatarPanel.Layout.earWidth)
                     } else {

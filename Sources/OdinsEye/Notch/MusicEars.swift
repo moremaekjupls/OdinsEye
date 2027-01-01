@@ -28,16 +28,20 @@ final class MusicEars: ObservableObject {
     private let media: MediaController
     private let agents: AgentSessionStore
     private let avatar: AvatarModel
+    /// Пока в ушках зарядка, Peeky тоже уступает.
+    private let charge: ChargeEars
     private var pausedAt: Date?
     private var foldTask: Task<Void, Never>?
     private var cancellables = Set<AnyCancellable>()
 
-    init(media: MediaController, agents: AgentSessionStore, avatar: AvatarModel) {
+    init(media: MediaController, agents: AgentSessionStore, avatar: AvatarModel, charge: ChargeEars) {
+        self.charge = charge
         self.media = media
         self.agents = agents
         self.avatar = avatar
         // `@Published` сообщает до записи: пересчёт на следующем обороте.
-        Publishers.Merge3(
+        Publishers.Merge4(
+            charge.$current.map { _ in () },
             media.$isPlaying.map { _ in () },
             media.$track.map { _ in () },
             agents.$pending.map { _ in () }
@@ -58,7 +62,7 @@ final class MusicEars: ObservableObject {
             hasTrack: media.track != nil, isPlaying: media.isPlaying, pausedFor: pausedFor,
             agentWaiting: agents.hasPending)
         if next != isShown { isShown = next }
-        avatar.setYielding(next)
+        avatar.setYielding(next || charge.current != nil)
 
         foldTask?.cancel()
         if next, !media.isPlaying {

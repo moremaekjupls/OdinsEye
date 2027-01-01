@@ -53,9 +53,11 @@ final class PanelState: ObservableObject {
     }
 
     /// Size of the visible body for the current state.
-    /// Свёрнутая чёлка шире выреза, пока у неё ушки с музыкой.
+    /// Свёрнутая чёлка шире выреза, пока у неё ушки: зарядка или музыка.
     var bodySize: CGSize {
-        isActive ? openBodySize : MusicEarsPolicy.collapsedSize(notch: geometry.collapsedSize, ears: vm.ears.isShown)
+        isActive ? openBodySize : ChargePolicy.collapsedSize(
+            notch: geometry.collapsedSize,
+            earWidth: ChargePolicy.earWidth(charge: vm.charge.current, music: vm.ears.isShown))
     }
 
     /// Hover and click both land here. A tab that types takes the keyboard

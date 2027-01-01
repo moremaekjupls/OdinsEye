@@ -205,6 +205,8 @@ final class NotchViewModel: ObservableObject {
     let avatar: AvatarModel
     /// Обложка и волна у выреза, пока играет музыка.
     let ears: MusicEars
+    /// Значок и проценты у выреза при зарядке и низком заряде.
+    let charge: ChargeEars
     /// Текст песни в «Музыке»; в сеть ходит, только пока панель открыта на ней.
     let lyrics: LyricsStore
     /// "Не спать": holds a power assertion while on. Lives here because the
@@ -232,7 +234,10 @@ final class NotchViewModel: ObservableObject {
         self.agents = agents
         let avatar = AvatarModel(store: agents)
         self.avatar = avatar
-        self.ears = MusicEars(media: media, agents: agents, avatar: avatar)
+        let charge = ChargeEars(agents: agents)
+        self.charge = charge
+        self.ears = MusicEars(media: media, agents: agents, avatar: avatar, charge: charge)
+        charge.startMonitoring()
         self.lockScreen = LockScreenPlayer(
             media: media, lyrics: lyrics,
             screen: { NotchGeometry.notched()?.screen ?? NSScreen.main })

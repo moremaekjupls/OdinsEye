@@ -7,6 +7,8 @@ struct NotchContentView: View {
     @ObservedObject var panel: PanelState
     /// Ушки при музыке: свёрнутая чёлка зависит от них.
     @ObservedObject var ears: MusicEars
+    /// Зарядка занимает те же ушки и важнее музыки.
+    @ObservedObject var charge: ChargeEars
     /// Вид «Стекло»: тексту нужна мягкая тень.
     @ObservedObject private var config = ConfigStore.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -67,6 +69,7 @@ struct NotchContentView: View {
         // Остров перетекает в панель той же пружиной открытия.
         .animation(Theme.openAnimation, value: panel.expanded)
         .animation(Theme.ears, value: ears.isShown)
+        .animation(Theme.ears, value: charge.current)
         .animation(Theme.paneAnimation, value: vm.tab)
     }
 
@@ -81,7 +84,11 @@ struct NotchContentView: View {
     private var header: some View {
         // Названия вкладки здесь нет: оно повторяло выбранный значок в колонке.
         HStack(spacing: 0) {
-            if !isOpen, ears.isShown {
+            if !isOpen, let event = charge.current {
+                ChargeIcon(event: event)
+                    .frame(width: ChargePolicy.earWidth)
+                    .transition(.glassContent(reduceMotion: reduceMotion))
+            } else if !isOpen, ears.isShown {
                 EarCover(media: vm.media)
                     .frame(width: MusicEarsPolicy.earWidth)
                     .transition(.glassContent(reduceMotion: reduceMotion))
@@ -89,7 +96,11 @@ struct NotchContentView: View {
             Spacer(minLength: 0)
             Color.clear.frame(width: panel.geometry.notchSize.width, height: 1)
             Spacer(minLength: 0)
-            if !isOpen, ears.isShown {
+            if !isOpen, let event = charge.current {
+                ChargePercent(event: event)
+                    .frame(width: ChargePolicy.earWidth)
+                    .transition(.glassContent(reduceMotion: reduceMotion))
+            } else if !isOpen, ears.isShown {
                 EarWave(media: vm.media)
                     .frame(width: MusicEarsPolicy.earWidth)
                     .transition(.glassContent(reduceMotion: reduceMotion))

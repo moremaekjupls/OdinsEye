@@ -101,6 +101,32 @@ final class NotchScreenPanel {
 
     func screensWoke() {
         pointer.start()
+        timerChanged()
+    }
+
+    private var showedTimerDone = false
+
+    private func timerChanged() {
+        guard vm.timer.isDone else {
+            // Нажали OK на острове: он закрывается, панель остаётся как была.
+            if showedTimerDone, state.isOpen, !state.expanded, !vm.isPinned { setOpen(false) }
+            showedTimerDone = false
+            return
+        }
+        guard !vm.agents.hasPending else { return }
+        showedTimerDone = true
+        if state.isOpen {
+            if state.expanded {
+                vm.tab = .timer
+            } else {
+                // Остров с плеером уступает место и меняет размер.
+                state.objectWillChange.send()
+                refreshOpenRects()
+            }
+            return
+        }
+        pointer.setInside(true)
+        setOpen(true, by: .timerDone)
     }
 
     // MARK: - Construction
@@ -110,7 +136,7 @@ final class NotchScreenPanel {
         let root = NotchRootView(frame: CGRect(origin: .zero, size: geometry.windowSize))
         root.autoresizingMask = [.width, .height]
 
-        let hosting = NSHostingView(rootView: NotchContentView(vm: vm, panel: state, ears: vm.ears, charge: vm.charge))
+        let hosting = NSHostingView(rootView: NotchContentView(vm: vm, panel: state, ears: vm.ears, timer: vm.timer))
         hosting.frame = root.bounds
         hosting.autoresizingMask = [.width, .height]
         if #available(macOS 14.0, *) {
@@ -183,14 +209,14 @@ final class NotchScreenPanel {
             guard entered else { return }
             self?.vm.avatar.greet()
         }
-        // Ушки у выреза: зарядка (52 pt), музыка (36 pt) или Peeky (48 pt). Постоявший на
+        // Ушки у выреза: зарядка и таймер (52 pt), музыка (36 pt) или Peeky (48 pt). Постоявший на
         // них курсор раскрывает чёлку.
-        Publishers.CombineLatest3(vm.avatar.$isPresent, vm.ears.$isShown, vm.charge.$current)
+        Publishers.CombineLatest(vm.avatar.$isPresent, vm.ears.$content)
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _, _, _ in
+            .sink { [weak self] _, _ in
                 MainActor.assumeIsolated {
                     guard let self else { return }
-                    if let width = ChargePolicy.earWidth(charge: self.vm.charge.current, music: self.vm.ears.isShown) {
+                    if let width = self.vm.ears.content?.width {
                         self.pointer.earRect = self.geometry.earRect(earWidth: width)
                     } else if self.vm.avatar.isPresent {
                         self.pointer.earRect = self.geometry.earRect(earWidth: AvatarPanel.Layout.earWidth)
@@ -271,6 +297,15 @@ final class NotchScreenPanel {
             }
             .store(in: &cancellables)
 
+        // Таймер вышел: открытая панель переходит на его вкладку, закрытая
+        // чёлка раскрывается островом с OK. Запрос агента важнее: после него
+        // «Время вышло» показывается снова.
+        Publishers.CombineLatest(vm.timer.$phase, vm.agents.$pending.map { !$0.isEmpty }.removeDuplicates())
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _, _ in MainActor.assumeIsolated { self?.timerChanged() } }
+            .store(in: &cancellables)
+
         // Pinning takes the keyboard, so Esc can let the panel go; unpinning
         // gives it back where no field needs it and hands the decision back to
         // the pointer. The value comes from the publisher: it fires before the
@@ -326,7 +361,7 @@ final class NotchScreenPanel {
     /// Whether the pin is holding the panel open.
     /// Закреплена вручную или ждёт ответа на запрос разрешения: пока он висит,
     /// Claude Code стоит, и панель не должна уйти из-под курсора.
-    private var holdsOpen: Bool { vm.isPinned || vm.agents.hasPending }
+    private var holdsOpen: Bool { vm.isPinned || vm.agents.hasPending || vm.timer.isDone }
 
     /// Hands the keyboard to the panel, or gives it back.
     private func setKeyboard(_ wants: Bool) {
@@ -375,7 +410,8 @@ final class NotchScreenPanel {
         if open {
             let level = IslandPolicy.next(
                 from: .closed, event: event, hasTrack: vm.media.track != nil, pinned: vm.isPinned)
-            state.expanded = level != .island
+            // Пока не нажали OK, наведение показывает «Время вышло».
+            state.expanded = level != .island && !(vm.timer.isDone && event == .hover)
         }
         if !open, vm.isPinned { vm.isPinned = false }
         openGeneration += 1

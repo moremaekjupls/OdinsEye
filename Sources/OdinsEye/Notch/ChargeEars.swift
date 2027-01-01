@@ -39,10 +39,9 @@ enum ChargePolicy {
         agentWaiting ? nil : event
     }
 
-    /// Ширина ушка по тому, что в нём: зарядка важнее музыки.
-    static func earWidth(charge: ChargeEvent?, music: Bool) -> CGFloat? {
-        if charge != nil { return earWidth }
-        return music ? MusicEarsPolicy.earWidth : nil
+    /// Ширина ушка по тому, что в нём.
+    static func earWidth(charge: ChargeEvent?, music: Bool, timer: Bool = false) -> CGFloat? {
+        EarContent.resolve(charge: charge, timer: timer, music: music)?.width
     }
 
     static func collapsedSize(notch: CGSize, earWidth: CGFloat?) -> CGSize {

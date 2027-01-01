@@ -7,8 +7,8 @@ struct NotchContentView: View {
     @ObservedObject var panel: PanelState
     /// Ушки при музыке: свёрнутая чёлка зависит от них.
     @ObservedObject var ears: MusicEars
-    /// Зарядка занимает те же ушки и важнее музыки.
-    @ObservedObject var charge: ChargeEars
+    /// Отсчёт в ушках и «Время вышло» в острове.
+    @ObservedObject var timer: CountdownTimer
     /// Вид «Стекло»: тексту нужна мягкая тень.
     @ObservedObject private var config = ConfigStore.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -51,7 +51,10 @@ struct NotchContentView: View {
 
             VStack(spacing: 0) {
                 header
-                if isIsland {
+                if isIsland, timer.isDone {
+                    TimerDoneView(timer: timer)
+                        .transition(.glassContent(reduceMotion: reduceMotion))
+                } else if isIsland {
                     IslandView(media: vm.media) { panel.expand() }
                         .transition(.glassContent(reduceMotion: reduceMotion))
                 } else if isOpen {
@@ -68,8 +71,8 @@ struct NotchContentView: View {
         .animation(isOpen ? Theme.openAnimation : Theme.closeAnimation, value: isOpen)
         // Остров перетекает в панель той же пружиной открытия.
         .animation(Theme.openAnimation, value: panel.expanded)
-        .animation(Theme.ears, value: ears.isShown)
-        .animation(Theme.ears, value: charge.current)
+        .animation(Theme.ears, value: ears.content)
+        .animation(Theme.openAnimation, value: timer.isDone)
         .animation(Theme.paneAnimation, value: vm.tab)
     }
 
@@ -84,25 +87,17 @@ struct NotchContentView: View {
     private var header: some View {
         // Названия вкладки здесь нет: оно повторяло выбранный значок в колонке.
         HStack(spacing: 0) {
-            if !isOpen, let event = charge.current {
-                ChargeIcon(event: event)
-                    .frame(width: ChargePolicy.earWidth)
-                    .transition(.glassContent(reduceMotion: reduceMotion))
-            } else if !isOpen, ears.isShown {
-                EarCover(media: vm.media)
-                    .frame(width: MusicEarsPolicy.earWidth)
+            if !isOpen, let shown = ears.content {
+                leftEar(shown)
+                    .frame(width: shown.width)
                     .transition(.glassContent(reduceMotion: reduceMotion))
             }
             Spacer(minLength: 0)
             Color.clear.frame(width: panel.geometry.notchSize.width, height: 1)
             Spacer(minLength: 0)
-            if !isOpen, let event = charge.current {
-                ChargePercent(event: event)
-                    .frame(width: ChargePolicy.earWidth)
-                    .transition(.glassContent(reduceMotion: reduceMotion))
-            } else if !isOpen, ears.isShown {
-                EarWave(media: vm.media)
-                    .frame(width: MusicEarsPolicy.earWidth)
+            if !isOpen, let shown = ears.content {
+                rightEar(shown)
+                    .frame(width: shown.width)
                     .transition(.glassContent(reduceMotion: reduceMotion))
             }
             if isOpen, !isIsland {
@@ -112,6 +107,24 @@ struct NotchContentView: View {
             }
         }
         .frame(height: panel.geometry.notchSize.height)
+    }
+
+    @ViewBuilder
+    private func leftEar(_ shown: EarContent) -> some View {
+        switch shown {
+        case .charge(let event): ChargeIcon(event: event)
+        case .timer(let cover): if cover { EarCover(media: vm.media) } else { TimerEarRing(timer: timer) }
+        case .music: EarCover(media: vm.media)
+        }
+    }
+
+    @ViewBuilder
+    private func rightEar(_ shown: EarContent) -> some View {
+        switch shown {
+        case .charge(let event): ChargePercent(event: event)
+        case .timer: TimerEarLabel(timer: timer)
+        case .music: EarWave(media: vm.media)
+        }
     }
 
     @ViewBuilder
@@ -136,6 +149,8 @@ struct NotchContentView: View {
             counter(vm.snippets.items.count)
         case .currency:
             CurrencyRateDate(currencies: vm.currencies)
+        case .timer:
+            EmptyView()
         }
     }
 
@@ -206,6 +221,8 @@ struct NotchContentView: View {
             SnippetsPane(snippets: vm.snippets, privacy: vm.privacy, wantsKeyboard: $panel.wantsKeyboard)
         case .currency:
             CurrencyPane(currencies: vm.currencies, wantsKeyboard: $panel.wantsKeyboard)
+        case .timer:
+            TimerPane(timer: timer)
         }
     }
 }

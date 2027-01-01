@@ -49,15 +49,16 @@ final class PanelState: ObservableObject {
     /// that step the collapsed size and leave the whole body drawn but deaf to
     /// the pointer.
     var openBodySize: CGSize {
-        expanded || isDropTargeted ? geometry.expandedSize : IslandPolicy.islandSize
+        if expanded || isDropTargeted { return geometry.expandedSize }
+        return vm.timer.isDone ? IslandPolicy.timerDoneSize : IslandPolicy.islandSize
     }
 
     /// Size of the visible body for the current state.
-    /// Свёрнутая чёлка шире выреза, пока у неё ушки: зарядка или музыка.
+    /// Свёрнутая чёлка шире выреза, пока у неё ушки: зарядка, таймер или музыка.
     var bodySize: CGSize {
         isActive ? openBodySize : ChargePolicy.collapsedSize(
             notch: geometry.collapsedSize,
-            earWidth: ChargePolicy.earWidth(charge: vm.charge.current, music: vm.ears.isShown))
+            earWidth: vm.ears.content?.width)
     }
 
     /// Hover and click both land here. A tab that types takes the keyboard

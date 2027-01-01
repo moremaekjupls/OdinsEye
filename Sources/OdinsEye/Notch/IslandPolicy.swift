@@ -13,13 +13,15 @@ enum NotchLevel: Equatable, Sendable {
 /// Что случилось с чёлкой.
 enum NotchEvent: Equatable, Sendable {
     case hover, click, chevron, swipeDown
-    case drop, agentRequest, keyboard, menuToggle
+    case drop, agentRequest, keyboard, menuToggle, timerDone
     case leave, escape, sleep
 }
 
 /// Какой уровень открыть по какому событию и какого он размера. Чистые правила.
 enum IslandPolicy {
     static let islandSize = CGSize(width: 320, height: 170)
+    /// Остров «Время вышло».
+    static let timerDoneSize = CGSize(width: 320, height: 96)
     static let panelSize = CGSize(width: 620, height: 208)
     /// Сколько прокрутки двумя пальцами вниз считается жестом, а не случайностью.
     static let swipeThreshold: CGFloat = 24
@@ -30,6 +32,8 @@ enum IslandPolicy {
             return level == .closed ? (hasTrack ? .island : .panel) : level
         case .click, .chevron, .swipeDown:
             return level == .closed ? .closed : .panel
+        case .timerDone:
+            return level == .closed ? .island : level
         case .drop, .agentRequest, .keyboard, .menuToggle:
             return .panel
         case .leave, .escape:

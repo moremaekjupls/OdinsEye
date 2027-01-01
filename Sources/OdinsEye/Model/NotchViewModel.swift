@@ -4,7 +4,7 @@ import Combine
 @MainActor
 final class NotchViewModel: ObservableObject {
     enum Tab: String, CaseIterable, Identifiable {
-        case media, agents, shelf, clipboard, snippets, currency
+        case media, agents, shelf, clipboard, snippets, currency, timer
         var id: String { rawValue }
 
         var symbol: String {
@@ -15,6 +15,7 @@ final class NotchViewModel: ObservableObject {
             case .clipboard: return "list.clipboard.fill"
             case .snippets: return "pin.fill"
             case .currency: return "dollarsign.circle"
+            case .timer: return "timer"
             }
         }
 
@@ -26,6 +27,7 @@ final class NotchViewModel: ObservableObject {
             case .clipboard: return localized("Clipboard")
             case .snippets: return localized("Snippets")
             case .currency: return localized("Currency")
+            case .timer: return localized("Timer")
             }
         }
 
@@ -43,7 +45,7 @@ final class NotchViewModel: ObservableObject {
         /// last. The second column on the right used to exist for the notes;
         /// with them gone it holds the panel's own switches instead — the pin
         /// and keep-awake, see `PanelControls`.
-        static let rail: [Tab] = [.media, .agents, .shelf, .clipboard, .snippets, .currency]
+        static let rail: [Tab] = [.media, .agents, .shelf, .clipboard, .snippets, .currency, .timer]
     }
 
     /// What every screen's panel adds up to, kept by `NotchController`: this
@@ -130,13 +132,15 @@ final class NotchViewModel: ObservableObject {
             currencies.start()
         case .agents:
             agents.start()
-        case .snippets:
+        case .snippets, .timer:
             break
         }
     }
 
     private func stopBackground(of target: Tab) {
         switch target {
+        case .timer:
+            timer.cancel()
         case .media: media.stop()
         case .clipboard: clipboard.stop()
         case .shelf: screenshotFolder.stop()
@@ -209,6 +213,8 @@ final class NotchViewModel: ObservableObject {
     let charge: ChargeEars
     /// Текст песни в «Музыке»; в сеть ходит, только пока панель открыта на ней.
     let lyrics: LyricsStore
+    /// Обратный отсчёт. Скрытая вкладка «Таймер» его останавливает.
+    let timer = CountdownTimer()
     /// "Не спать": holds a power assertion while on. Lives here because the
     /// panel and the menu bar both switch it.
     let keepAwake = KeepAwake()
@@ -236,7 +242,7 @@ final class NotchViewModel: ObservableObject {
         self.avatar = avatar
         let charge = ChargeEars(agents: agents)
         self.charge = charge
-        self.ears = MusicEars(media: media, agents: agents, avatar: avatar, charge: charge)
+        self.ears = MusicEars(media: media, agents: agents, avatar: avatar, charge: charge, timer: timer)
         charge.startMonitoring()
         self.lockScreen = LockScreenPlayer(
             media: media, lyrics: lyrics,

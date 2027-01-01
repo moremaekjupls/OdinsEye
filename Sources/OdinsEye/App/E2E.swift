@@ -187,6 +187,21 @@ enum E2E {
         screen.open(by: .hover)
         await sleep(0.8)
         check("hover brings the alert back", state.level == .island, "\(state.level)")
+        // Свайп по острову и открытие из меню не прячут OK за чужой вкладкой.
+        vm.tab = .media
+        screen.expandIsland()
+        await sleep(0.6)
+        check("expanding the alert lands on the timer", state.level == .panel && vm.tab == .timer, "\(state.level) \(vm.tab)")
+        screen.close()
+        await sleep(0.8)
+        vm.tab = .media
+        screen.toggle()
+        await sleep(0.6)
+        check("menu opening lands on the timer", vm.tab == .timer, "\(vm.tab)")
+        screen.close()
+        await sleep(0.8)
+        screen.open(by: .hover)
+        await sleep(0.8)
         // OK: капсула 56×28, в 18 pt от правого и 12 pt от нижнего края острова.
         if let window = screen.window {
             let point = CGPoint(
@@ -250,6 +265,9 @@ enum E2E {
         vm.media.clearStageForE2E()
         await sleep(0.4)
         await countdown(vm: vm, screen: screen)
+        vm.moveButton("agents", to: .right)
+        vm.resetButtonSides()
+        check("reset returns buttons to their sides", vm.rightButtons == RailLayout.defaultRight)
         vm.moveButton("agents", to: .right)
         check("a moved button is saved", ConfigStore(file: ConfigStore.file).rightButtons.contains("agents"))
         vm.moveButton("agents", to: .left)

@@ -25,6 +25,19 @@ import Testing
         #expect(timer.phase == .done && clock.rings == 1)
     }
 
+    /// Часы перевели назад: срок по сну вышел, а по часам ещё нет. Таймер
+    /// должен дождаться, а не застыть на 0:00.
+    @Test func aClockSetBackDoesNotStallTheTimer() async {
+        let clock = Clock()
+        let timer = make(clock)
+        timer.start(seconds: 0.05)
+        try? await Task.sleep(for: .milliseconds(200))
+        #expect(timer.isRunning)
+        clock.now += 1
+        for _ in 0..<100 where !timer.isDone { try? await Task.sleep(for: .milliseconds(20)) }
+        #expect(timer.isDone)
+    }
+
     @Test func doneStaysUntilAcknowledged() {
         let clock = Clock()
         let timer = make(clock)

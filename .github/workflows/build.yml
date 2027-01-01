@@ -18,8 +18,13 @@ on:
 
 jobs:
   build:
-    # macOS 26: без его SDK стекло (`glassEffect`) молча выпадает из сборки.
-    runs-on: macos-26
+    # macOS 15 — минимум приложения, на ней проверяется запуск. На 26 идёт
+    # релиз: без её SDK стекло (`glassEffect`) молча выпадает из сборки.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
 
@@ -68,9 +73,9 @@ jobs:
         uses: actions/cache@v6
         with:
           path: .build
-          key: swiftpm-${{ runner.os }}-${{ hashFiles('Package.swift') }}-${{ github.sha }}
+          key: swiftpm-${{ matrix.os }}-${{ hashFiles('Package.swift') }}-${{ github.sha }}
           restore-keys: |
-            swiftpm-${{ runner.os }}-${{ hashFiles('Package.swift') }}-
+            swiftpm-${{ matrix.os }}-${{ hashFiles('Package.swift') }}-
 
       - name: Тесты на сторы
         # Раньше сборки приложения: разбор snippets.json ломался трижды, и узнавать об этом после десятиминутной сборки бандла —
@@ -167,6 +172,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: OdinsEye
+          name: OdinsEye-${{ matrix.os }}
           path: build/OdinsEye.zip
           retention-days: 30

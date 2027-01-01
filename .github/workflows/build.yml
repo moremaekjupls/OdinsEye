@@ -18,8 +18,8 @@ on:
 
 jobs:
   build:
-    # macOS 15 — минимум приложения: Translation.framework младше не бывает.
-    runs-on: macos-15
+    # macOS 26: без его SDK стекло (`glassEffect`) молча выпадает из сборки.
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v7
 

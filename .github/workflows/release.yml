@@ -25,7 +25,8 @@ permissions:
 
 jobs:
   release:
-    runs-on: macos-15
+    # macOS 26: без его SDK стекло (`glassEffect`) молча выпадает из сборки.
+    runs-on: macos-26
     env:
       # Секреты нельзя читать в `if` напрямую, поэтому их наличие снимается
       # здесь в обычную переменную.
@@ -131,7 +132,11 @@ jobs:
             printf '**SHA-256** `%s`\n' "$(cut -d' ' -f1 build/SHA256SUMS)"
           } > "$BODY"
           PREVIOUS="$(git tag --sort=-v:refname | grep -v "^$TAG$" | head -1 || true)"
-          if [ -n "$PREVIOUS" ]; then
+          NOTES="docs/releases/$VERSION.md"
+          if [ -f "$NOTES" ]; then
+            printf '\n' >> "$BODY"
+            cat "$NOTES" >> "$BODY"
+          elif [ -n "$PREVIOUS" ]; then
             printf '\n## Изменения\n\n' >> "$BODY"
             git log --no-merges --format='- %s' "$PREVIOUS..HEAD" >> "$BODY"
           fi

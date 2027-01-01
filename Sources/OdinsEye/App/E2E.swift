@@ -146,6 +146,20 @@ enum E2E {
               abs(state.bodySize.width - (screen.geometry.notchSize.width + 2 * MusicEarsPolicy.earWidth)) < 0.5,
               "\(state.bodySize)")
         check("Peeky yields to the ears", vm.avatar.isYielding && !vm.avatar.isPresent)
+
+        // Зарядка поверх музыки: ушки по 52 pt на 3 с, потом снова музыкальные.
+        vm.charge.ingest(PowerReading(percent: 64, onAC: false))
+        vm.charge.ingest(PowerReading(percent: 64, onAC: true))
+        await sleep(0.6)
+        check("charging takes the ears", vm.charge.current == .plugged(64), "\(String(describing: vm.charge.current))")
+        check("closed notch widens by 2x52",
+              abs(state.bodySize.width - (screen.geometry.notchSize.width + 2 * ChargePolicy.earWidth)) < 0.5,
+              "\(state.bodySize)")
+        await sleep(ChargePolicy.holdFor)
+        check("music ears come back",
+              vm.charge.current == nil
+                  && abs(state.bodySize.width - (screen.geometry.notchSize.width + 2 * MusicEarsPolicy.earWidth)) < 0.5,
+              "\(state.bodySize)")
         vm.media.clearStageForE2E()
         screen.open(by: .hover)
         await sleep(0.6)

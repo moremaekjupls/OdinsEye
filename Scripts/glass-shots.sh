@@ -3,7 +3,7 @@
 # приложения (свои окна, настоящие обои не трогаются). Временные данные.
 # Снимок экрана нужен потому, что системное стекло не рисуется в cacheDisplay.
 # Использование: Scripts/glass-shots.sh <папка для снимков> [виды...]
-# Виды: light dark (панель и таблетка), dark-island light-island, dark-panel, dark-ears light-ears, dark-charge dark-low, dark-currency, dark-timer dark-counting dark-alert dark-moved.
+# Виды: light dark (панель и таблетка), dark-island light-island, dark-panel, dark-ears light-ears, dark-charge dark-low, dark-currency, dark-timer dark-counting dark-alert dark-moved, dark-running dark-custom dark-both dark-long dark-longtab dark-allright.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="${1:-$ROOT/build/glass}"

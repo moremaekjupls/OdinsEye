@@ -11,7 +11,7 @@ enum GlassPreview {
     static func run(controller: NotchController, style: String) {
         guard ProcessInfo.processInfo.environment["ODINSEYE_SUPPORT_DIR"] != nil,
               let vm = controller.viewModel, let screen = NotchGeometry.notched()?.screen ?? NSScreen.main else { return }
-        // «light», «dark», «dark-island», «light-island», «dark-panel», «dark-ears», «dark-charge», «dark-low», «dark-currency», «dark-timer», «dark-counting», «dark-alert», «dark-moved».
+        // «light», «dark», «dark-island», «light-island», «dark-panel», «dark-ears», «dark-charge», «dark-low», «dark-currency», «dark-timer», «dark-counting», «dark-alert», «dark-moved», «dark-running», «dark-custom», «dark-both», «dark-long», «dark-longtab», «dark-allright».
         // Суффикс «-glass» включает вид «Стекло», без него «Чёрный».
         let light = style.hasPrefix("light")
         let parts = style.split(separator: "-").map(String.init)
@@ -37,7 +37,7 @@ enum GlassPreview {
                 // После запуска плеера: его первый отчёт иначе стирает подставной трек.
                 vm.media.stageForE2E(
                     title: "Night Drive", artist: "Kira Sato", artwork: E2E.sampleArtwork(), duration: 211, position: 84,
-                    playing: mode == "ears")
+                    playing: mode == "ears" || mode == "both")
                 vm.tab = .media
                 switch mode {
                 case "ears":
@@ -54,6 +54,20 @@ enum GlassPreview {
                 case "counting":
                     controller.screenPanel?.stopPointerForPreview()
                     vm.timer.start(minutes: 18)
+                case "both", "long":
+                    controller.screenPanel?.stopPointerForPreview()
+                    vm.timer.start(minutes: mode == "long" ? 90 : 18)
+                case "running", "longtab", "custom":
+                    vm.tab = .timer
+                    if mode != "custom" { vm.timer.start(minutes: mode == "longtab" ? 90 : 18) }
+                    controller.screenPanel?.stopPointerForPreview()
+                    controller.screenPanel?.open(by: .menuToggle)
+                    vm.tab = .timer
+                    if mode == "custom" { clickCustom(controller.screenPanel?.window) }
+                case "allright":
+                    controller.screenPanel?.stopPointerForPreview()
+                    for tab in NotchViewModel.Tab.rail { vm.moveButton(tab.rawValue, to: .right) }
+                    controller.screenPanel?.open(by: .menuToggle)
                 case "alert":
                     controller.screenPanel?.stopPointerForPreview()
                     vm.timer.start(seconds: 0.2)
@@ -81,6 +95,24 @@ enum GlassPreview {
                 let top = (NSScreen.screens.first?.frame.maxY ?? screen.frame.maxY) - area.maxY
                 let rect = "\(Int(area.minX)),\(Int(top)),\(Int(area.width)),\(Int(area.height))"
                 try? rect.write(toFile: dir + "/glass-ready", atomically: true, encoding: .utf8)
+            }
+        }
+    }
+
+    /// Нажатие на плитку «Свои» во вкладке таймера: теми же событиями, что даёт мышь.
+    private static func clickCustom(_ window: NSWindow?) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            MainActor.assumeIsolated {
+                guard let window else { return }
+                window.ignoresMouseEvents = false
+                let point = CGPoint(x: window.frame.width / 2 + 219, y: window.frame.height - 113)
+                for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                    if let event = NSEvent.mouseEvent(
+                        with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                        windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) {
+                        window.sendEvent(event)
+                    }
+                }
             }
         }
     }

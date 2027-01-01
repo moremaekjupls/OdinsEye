@@ -303,8 +303,9 @@ final class NotchScreenPanel {
         // Таймер вышел: открытая панель переходит на его вкладку, закрытая
         // чёлка раскрывается островом с OK. Запрос агента важнее: после него
         // «Время вышло» показывается снова.
+        // Первое значение тоже нужно: пересобранная панель (крышка, другой
+        // экран) должна снова показать «Время вышло».
         Publishers.CombineLatest(vm.timer.$phase, vm.agents.$pending.map { !$0.isEmpty }.removeDuplicates())
-            .dropFirst()
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _, _ in MainActor.assumeIsolated { self?.timerChanged() } }
             .store(in: &cancellables)
@@ -423,6 +424,7 @@ final class NotchScreenPanel {
                 from: .closed, event: event, hasTrack: vm.media.track != nil, pinned: vm.isPinned)
             // Пока не нажали OK, наведение показывает «Время вышло».
             state.expanded = level != .island && !(vm.timer.isDone && event == .hover)
+            if vm.timer.isDone, event == .menuToggle { vm.tab = .timer }
         }
         if !open, vm.isPinned { vm.isPinned = false }
         openGeneration += 1
@@ -457,6 +459,8 @@ final class NotchScreenPanel {
     /// размытием (`glassContent`). Площадь под мышью растёт сразу, до движения.
     private func expand() {
         guard state.isOpen, !state.expanded else { return }
+        // Пока не нажали OK, раскрытая панель показывает таймер.
+        if vm.timer.isDone { vm.tab = .timer }
         Haptics.tick()
         withAnimation(Theme.openAnimation) { state.expanded = true }
         refreshOpenRects()

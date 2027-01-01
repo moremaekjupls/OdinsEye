@@ -106,6 +106,12 @@ final class NotchViewModel: ObservableObject {
         ConfigStore.shared.rightButtons = rightButtons.sorted()
     }
 
+    /// «Сбросить настройки»: кнопки возвращаются на свои стороны.
+    func resetButtonSides() {
+        rightButtons = RailLayout.defaultRight
+        ConfigStore.shared.rightButtons = rightButtons.sorted()
+    }
+
     /// The rail as it stands with the switches applied.
     var rail: [Tab] { Tab.rail.filter(isVisible) }
 

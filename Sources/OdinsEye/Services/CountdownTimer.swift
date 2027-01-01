@@ -62,11 +62,26 @@ final class CountdownTimer: ObservableObject {
         ringing?.cancel()
         phase = .running(end: now().addingTimeInterval(seconds), total: seconds)
         expiry?.cancel()
-        expiry = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(seconds))
+        expiry = Task { [weak self] in await Self.wait(for: self) }
+    }
+
+    /// Сон идёт по своим часам, а конец задан по настенным: если те перевели
+    /// назад, ждём остаток ещё раз.
+    private static func wait(for timer: CountdownTimer?) async {
+        weak let timer = timer
+        while let left = timer?.secondsLeft {
+            guard left > 0 else {
+                timer?.check()
+                return
+            }
+            try? await Task.sleep(for: .seconds(left))
             guard !Task.isCancelled else { return }
-            self?.check()
         }
+    }
+
+    private var secondsLeft: TimeInterval? {
+        guard case .running(let end, _) = phase else { return nil }
+        return end.timeIntervalSince(now())
     }
 
     /// Пора ли объявить конец. Зовётся по сроку и после пробуждения.

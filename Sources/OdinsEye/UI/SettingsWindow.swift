@@ -755,6 +755,7 @@ private struct SettingsPageView: View {
         Card {
             ActionRow(title: localized("Reset to Defaults"), destructive: true) {
                 if let normal = SettingsProfile.builtIn.first { vm.apply(normal) }
+                vm.resetButtonSides()
             }
         }
     }
